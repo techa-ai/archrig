@@ -14,7 +14,7 @@ Security fixes go into the latest minor release (currently 0.4).
 
 | Enforcement point | What it stops | Bypass risk |
 |---|---|---|
-| Claude Code PreToolUse hook (`archrig hook claude`) | Denied tools, forbidden paths, commands outside the allow list, chained shell commands, secrets in arguments; asks a human for approval actions; obeys the kill switch, including one set on the console | A user who edits `.claude/settings.json` can remove the hook. Use managed settings and the CI workflow. |
+| Claude Code PreToolUse hook (`archrig hook claude`) | Denied tools, forbidden paths, commands outside the allow list, chained shell commands, secrets in arguments; asks a human for approval actions; obeys the kill switch, including one set on the console | A user who edits `.claude/settings.json` can remove the project hook. `archrig managed claude` generates managed settings that lock it machine wide (see docs/MANAGED_DEPLOYMENT.md); a local administrator can still change those. |
 | MCP proxy (`archrig mcp-proxy`) | Same tool rules for any MCP client; pins the downstream tool manifest; hides poisoned tool descriptions; scans tool results as untrusted | Only covers tools reached through the proxy. |
 | Gateway (`archrig gateway`) | Redacts personal data and blocks secrets in prompts, streaming included; scans tool results for injection; strips denied tool calls from model replies; holds approval actions | Only covers traffic sent through it. |
 | Detectors (`detection.providers`) | Pattern rules plus an optional local model and optional cloud detectors; any flag blocks; a detector that fails blocks unless `on_error: open` | Detection is statistical. See the published benchmarks for measured catch and false alarm rates. |
@@ -31,3 +31,15 @@ Instruction files (CLAUDE.md, AGENTS.md, GEMINI.md, Copilot and Cursor rules) gu
 - Keys live in `.archrig/keys` (mode 0600) or environment variables. Use a secret manager in production.
 - Demo mode (`ARCHRIG_DEMO_MODE=1`) lets anyone act without signing in. Never use it with real data.
 - ArchRig holds no certifications (no SOC 2, FedRAMP or IRAP) yet.
+
+## Supply chain
+
+ArchRig packages published to npm include cryptographic signatures proving what source commit built them. Every release includes:
+
+- SLSA Build L2 provenance attestations for the package tarball and SBOM
+- Sigstore signatures verifiable with `gh attestation verify`
+- npm provenance statements verifiable with `npm audit signatures`
+
+All GitHub Actions workflows pin actions to commit SHAs and run on GitHub hosted infrastructure. CodeQL, OpenSSF Scorecard, Dependabot and dependency review run automatically.
+
+See [docs/SUPPLY_CHAIN.md](docs/SUPPLY_CHAIN.md) for verification steps, reproducible build instructions, and what SLSA Build L2 means.

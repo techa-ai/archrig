@@ -21,6 +21,8 @@ interface DashboardOptions {
   consoleControl?: () => { kill: any; approvals: any[] };
   /** Public demo console: shows a banner saying the data is sample data. */
   demo?: boolean;
+  /** Public URL for security headers. */
+  publicUrl?: string;
 }
 
 let csrfToken = '';
@@ -43,7 +45,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): string {
+function buildHtmlPage(csrfToken: string, nonce: string, ssoLogin = false, demo = false): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -182,7 +184,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
     </div>
   </div>
 
-  <script>
+  <script nonce="${escapeHtml(nonce)}">
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     // Parse token from hash: #token=abc123...
     // Token arrives once in the URL hash (never sent to the server), is kept for this tab only,
@@ -574,7 +576,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
 }
 
 export function createDashboardHandler(opts: DashboardOptions): RouteHandler {
-  const { root, authenticate, ssoLogin = false, teamLedgers, demo = false } = opts;
+  const { root, authenticate, ssoLogin = false, teamLedgers, demo = false, publicUrl } = opts;
 
   // Generate CSRF token once per process
   if (!csrfToken) {
@@ -592,13 +594,26 @@ export function createDashboardHandler(opts: DashboardOptions): RouteHandler {
     // GET /dashboard - the HTML shell holds no data, so a browser can open it without a token.
     // Every data and action endpoint below requires authentication.
     if (path === '/dashboard' && req.method === 'GET') {
+      const nonce = randomBytes(16).toString('base64');
+      const cspParts = [
+        "default-src 'none'",
+        `script-src 'nonce-${nonce}'`,
+        "style-src 'unsafe-inline'",
+        "connect-src 'self'",
+        "frame-ancestors 'none'",
+      ];
       res.writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
-        'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+        'content-security-policy': cspParts.join('; '),
         'referrer-policy': 'no-referrer',
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+        'permissions-policy': 'geolocation=(), camera=(), microphone=()',
+        'cross-origin-opener-policy': 'same-origin',
+        ...(publicUrl?.startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
       });
-      res.end(buildHtmlPage(csrfToken, ssoLogin, demo));
+      res.end(buildHtmlPage(csrfToken, nonce, ssoLogin, demo));
       return true;
     }
 
@@ -643,7 +658,7 @@ export function createDashboardHandler(opts: DashboardOptions): RouteHandler {
 
       // Get recent 50 events
       // Push checkpoints are bookkeeping, not agent activity, so they are left out of the event list.
-      const entries = readLedgerEntries(root, teamPaths).filter(e => e.event !== 'ledger_pushed').slice(-50).reverse();
+      const entries = readLedgerEntries(root, teamPaths).filter(e => e.event !== 'ledger_pushed' && e.event !== 'console_request' && e.event !== 'token_rejected').slice(-50).reverse();
       const events = entries.map(entry => ({
         source: entry.source ? sourceOf.get(entry.source) : undefined,
         type: entry.event,

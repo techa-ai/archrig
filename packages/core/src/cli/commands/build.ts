@@ -19,7 +19,7 @@ export async function run(args: string[]): Promise<void> {
   const written = compileConfig(merged, outputDir);
   for (const w of written) console.log('  ' + w);
   console.log('  .cursor/rules/archrig.mdc, openapi.archrig.json, .github/workflows/archrig.yml');
-  console.log('  .claude/settings.json: Claude Code now runs npx --no-install archrig hook claude before every tool call');
+  console.log('  .claude/settings.json: Claude Code now runs the ArchRig hook before every tool call and blocks if it fails');
   console.log('\nBuild complete. Instruction files guide each AI; the hook, archrig mcp-proxy and archrig gateway enforce the rules.\nNext: see https://archrig.com/docs#enforce');
 
   // Log to audit ledger

@@ -120,7 +120,9 @@ describe('control plane', () => {
     expect(data.teams).toEqual([expect.objectContaining({ source: 'payments', count: 2, forks: 0 })]);
     expect(data.teams[0].path).toBeUndefined();
     expect(data.stats.agents['sales-bot'].events).toBe(2);
-    expect(data.events[0]).toMatchObject({ source: 'payments', agent: 'sales-bot' });
+    const paymentEvents = data.events.filter((e: any) => e.source === 'payments');
+    expect(paymentEvents.length).toBeGreaterThan(0);
+    expect(paymentEvents[0]).toMatchObject({ source: 'payments', agent: 'sales-bot' });
     rmSync(repo, { recursive: true, force: true });
   });
 

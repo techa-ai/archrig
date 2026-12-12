@@ -4,6 +4,8 @@ import type { MergedConfig } from '../types.js';
 import type { ToolCall, ToolVerdict } from './contracts.js';
 import { matchGlob } from './glob.js';
 import { scanSecrets } from './secrets.js';
+import { parseShell, matchCommandPrefix } from './shell.js';
+import { canonicalizePath, escapesRoot } from './paths.js';
 
 interface EvalContext {
   reasons: string[];
@@ -131,6 +133,11 @@ export function evaluateToolCall(config: MergedConfig, call: ToolCall): ToolVerd
     checkShellCommand(config, call, ctx);
   }
 
+  // Check path arguments in shell commands
+  if (SHELL_TOOLS.has(call.tool)) {
+    checkShellCommandPaths(config, call, ctx);
+  }
+
   // Check for secrets in arguments (AR-DEF-06)
   for (const [key, value] of Object.entries(call.args)) {
     if (typeof value === 'string') {
@@ -154,6 +161,7 @@ export function evaluateToolCall(config: MergedConfig, call: ToolCall): ToolVerd
 /** Check path-like arguments against forbidden paths. */
 function checkPathArgs(config: MergedConfig, call: ToolCall, ctx: EvalContext): void {
   const pathKeys = ['file_path', 'path', 'paths', 'file', 'filename', 'target', 'cwd', 'notebook_path'];
+  const root = process.cwd();
 
   for (const key of pathKeys) {
     const value = call.args[key];
@@ -172,19 +180,85 @@ function checkPathArgs(config: MergedConfig, call: ToolCall, ctx: EvalContext): 
         continue;
       }
 
-      // Check forbidden paths
+      // Canonicalize path
+      const canonical = canonicalizePath(p, root);
+      if (canonical.error) {
+        ctx.action = 'block';
+        ctx.reasons.push(`Path ${p} invalid: ${canonical.error}`);
+        ctx.controls.add('AR-GOV-03');
+        continue;
+      }
+
+      // Check if path escapes root (for relative paths only; absolute paths allowed if not forbidden)
+      if (escapesRoot(p, root) && !p.startsWith('/')) {
+        ctx.action = 'block';
+        ctx.reasons.push(`Path ${p} escapes repository root`);
+        ctx.controls.add('AR-GOV-03');
+        continue;
+      }
+
+      // Check forbidden paths against both given and real paths
       if (config.paths?.forbidden) {
-        for (const pattern of config.paths.forbidden) {
-          // Match full path or basename
-          const basename = p.split('/').pop() || '';
-          // Case-insensitive: macOS and Windows treat .ENV and .env as the same file.
-          const lp = pattern.toLowerCase();
-          if (matchGlob(lp, p.toLowerCase()) || matchGlob(lp, basename.toLowerCase())) {
-            ctx.action = 'block';
-            ctx.reasons.push(`Path ${p} matches forbidden pattern ${pattern}`);
-            ctx.controls.add('AR-GOV-03');
-            break;
+        const pathsToCheck = [canonical.given];
+        if (canonical.real) {
+          pathsToCheck.push(canonical.real);
+        }
+
+        for (const checkPath of pathsToCheck) {
+          for (const pattern of config.paths.forbidden) {
+            const base = checkPath.split('/').pop() || '';
+            const lowerPattern = pattern.toLowerCase();
+            const lowerPath = checkPath.toLowerCase();
+            const lowerBase = base.toLowerCase();
+
+            // Convert absolute path to relative for pattern matching
+            let relativePath = p; // Start with original
+            if (checkPath.startsWith(root + '/')) {
+              relativePath = checkPath.substring(root.length + 1);
+            } else if (checkPath === root) {
+              relativePath = '.';
+            }
+            const lowerRelPath = relativePath.toLowerCase();
+
+            // If pattern has no slash, match basename only; otherwise match full path
+            let matches = false;
+            if (pattern.includes('/')) {
+              // Pattern with slash: match against relative path
+              matches = matchGlob(lowerPattern, lowerRelPath);
+
+              // Also try matching if path starts with the pattern prefix
+              // For example: secrets/* should match secrets/api-key.txt
+              if (!matches) {
+                // Check if path is under the pattern directory
+                const patternParts = lowerPattern.split('/');
+                const relPathParts = lowerRelPath.split('/');
+
+                // Match each part
+                let allMatch = true;
+                for (let i = 0; i < patternParts.length && i < relPathParts.length; i++) {
+                  if (!matchGlob(patternParts[i], relPathParts[i])) {
+                    allMatch = false;
+                    break;
+                  }
+                }
+
+                if (allMatch && relPathParts.length >= patternParts.length) {
+                  matches = true;
+                }
+              }
+            } else {
+              // Pattern without slash: match basename
+              matches = matchGlob(lowerPattern, lowerBase);
+            }
+
+            if (matches) {
+              ctx.action = 'block';
+              ctx.reasons.push(`Path ${p} matches forbidden pattern ${pattern}`);
+              ctx.controls.add('AR-GOV-03');
+              break;
+            }
           }
+          if (ctx.action === 'block') break;
         }
       }
     }
@@ -203,15 +277,40 @@ function checkShellCommand(config: MergedConfig, call: ToolCall, ctx: EvalContex
     }
   }
 
-  if (!command) return;
+  if (!command || command.trim() === '') {
+    if (command === '') {
+      ctx.action = 'block';
+      ctx.reasons.push('Command is empty');
+      ctx.controls.add('AR-GOV-03');
+    }
+    return;
+  }
 
-  // Check allowed list
+  // Parse the command to detect dangerous constructs
+  const parsed = parseShell(command);
+
+  // Block empty commands
+  if (parsed.argv.length === 0) {
+    ctx.action = 'block';
+    ctx.reasons.push('Command is empty');
+    ctx.controls.add('AR-GOV-03');
+    return;
+  }
+
+  // Block any command with dangerous constructs
+  if (parsed.constructs.length > 0) {
+    ctx.action = 'block';
+    ctx.reasons.push(`Command contains dangerous construct: ${parsed.constructs[0]}`);
+    ctx.controls.add('AR-GOV-03');
+    return;
+  }
+
+  // Check allowed list using quote-aware matching
   if (config.commands?.allowed && config.commands.allowed.length > 0) {
     let allowed = false;
 
     for (const allowedCmd of config.commands.allowed) {
-      // Exact match or allowed command followed by space and args
-      if (command === allowedCmd || command.startsWith(allowedCmd + ' ')) {
+      if (matchCommandPrefix(allowedCmd, command)) {
         allowed = true;
         break;
       }
@@ -219,14 +318,13 @@ function checkShellCommand(config: MergedConfig, call: ToolCall, ctx: EvalContex
 
     if (!allowed) {
       ctx.action = 'block';
-      ctx.reasons.push(`Command not in allowed list: ${command.split(' ')[0]}`);
+      ctx.reasons.push(`Command not in allowed list: ${parsed.argv[0] || command.split(' ')[0]}`);
       ctx.controls.add('AR-GOV-03');
       return;
     }
   }
 
-  // Shell control characters let one allowed command start another, so any of them blocks.
-  // Only harmless stream redirects (2>&1 and to /dev/null) are accepted.
+  // Legacy check for any control characters missed by parser (defense in depth)
   const unsafe = shellControl(command);
   if (unsafe) {
     ctx.action = 'block';
@@ -234,16 +332,110 @@ function checkShellCommand(config: MergedConfig, call: ToolCall, ctx: EvalContex
     ctx.controls.add('AR-GOV-03');
     return;
   }
+}
 
-  // Check for redirects to forbidden paths
-  if (config.paths?.forbidden) {
-    const redirectMatch = command.match(/>\s*([^\s;|&]+)/);
-    if (redirectMatch) {
-      const redirectPath = redirectMatch[1];
+/**
+ * Check if arguments of an allowed command contain forbidden paths.
+ * Conservative rule: any argument that looks like a path (starts with /, ./, or contains
+ * forbidden basename) is checked against forbidden patterns.
+ */
+function checkShellCommandPaths(config: MergedConfig, call: ToolCall, ctx: EvalContext): void {
+  if (!config.paths?.forbidden || ctx.action === 'block') return;
+
+  const commandKeys = ['command', 'cmd'];
+  let command: string | undefined;
+
+  for (const key of commandKeys) {
+    if (typeof call.args[key] === 'string') {
+      command = call.args[key] as string;
+      break;
+    }
+  }
+
+  if (!command) return;
+
+  const parsed = parseShell(command);
+  const root = process.cwd();
+
+  // Check each argument that looks like a path. For --flag=value and -f=value the value is
+  // checked too, so --output=.env is caught like a bare .env.
+  const args = parsed.argv.slice(1).flatMap((a) => {
+    const m = /^--?[A-Za-z0-9][\w.-]*=(.+)$/.exec(a);
+    return m ? [a, m[1]] : [a];
+  });
+  for (const arg of args) {
+
+    // Conservative: check if it looks like a path or matches a forbidden basename
+    const looksLikePath = arg.startsWith('/') || arg.startsWith('./') || arg.startsWith('../') || arg.includes('/');
+    const matchesForbiddenBasename = config.paths.forbidden.some(pattern => {
+      if (!pattern.includes('/')) {
+        const argBase = arg.split('/').pop() || arg;
+        return matchGlob(pattern.toLowerCase(), argBase.toLowerCase());
+      }
+      return false;
+    });
+
+    if (!looksLikePath && !matchesForbiddenBasename) {
+      continue;
+    }
+
+    // Canonicalize and check
+    const canonical = canonicalizePath(arg, root);
+    if (canonical.error) {
+      continue; // Not a valid path, skip
+    }
+
+    const pathsToCheck = [canonical.given];
+    if (canonical.real) {
+      pathsToCheck.push(canonical.real);
+    }
+
+    for (const checkPath of pathsToCheck) {
       for (const pattern of config.paths.forbidden) {
-        if (matchGlob(pattern.toLowerCase(), redirectPath.toLowerCase())) {
+        const base = checkPath.split('/').pop() || '';
+        const lowerPattern = pattern.toLowerCase();
+        const lowerPath = checkPath.toLowerCase();
+        const lowerBase = base.toLowerCase();
+
+        // Convert absolute path to relative for pattern matching
+        let relativePath = arg; // Start with original
+        if (checkPath.startsWith(root + '/')) {
+          relativePath = checkPath.substring(root.length + 1);
+        } else if (checkPath === root) {
+          relativePath = '.';
+        }
+        const lowerRelPath = relativePath.toLowerCase();
+
+        let matches = false;
+        if (pattern.includes('/')) {
+          // Pattern with slash: match against relative path
+          matches = matchGlob(lowerPattern, lowerRelPath);
+
+          // Also try matching if path starts with the pattern prefix
+          if (!matches) {
+            const patternParts = lowerPattern.split('/');
+            const relPathParts = lowerRelPath.split('/');
+
+            let allMatch = true;
+            for (let i = 0; i < patternParts.length && i < relPathParts.length; i++) {
+              if (!matchGlob(patternParts[i], relPathParts[i])) {
+                allMatch = false;
+                break;
+              }
+            }
+
+            if (allMatch && relPathParts.length >= patternParts.length) {
+              matches = true;
+            }
+          }
+        } else {
+          // Pattern without slash: match basename
+          matches = matchGlob(lowerPattern, lowerBase);
+        }
+
+        if (matches) {
           ctx.action = 'block';
-          ctx.reasons.push(`Command redirects to forbidden path: ${redirectPath}`);
+          ctx.reasons.push(`Command argument ${arg} matches forbidden pattern ${pattern}`);
           ctx.controls.add('AR-GOV-03');
           return;
         }

@@ -1,6 +1,6 @@
 {
   "name": "archrig",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Open framework for governing AI agents: one policy for every AI, enforced, approved and audited",
   "type": "module",
   "bin": {
@@ -46,6 +46,9 @@
     "LICENSE",
     "NOTICE"
   ],
+  "publishConfig": {
+    "provenance": true
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/techa-ai/archrig.git",

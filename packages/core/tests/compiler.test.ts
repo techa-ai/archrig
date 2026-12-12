@@ -24,7 +24,7 @@ describe('compiler', () => {
     expect(archrigHook).toBeTruthy();
     expect(archrigHook.matcher).toBe('*');
     expect(archrigHook.hooks[0].type).toBe('command');
-    expect(archrigHook.hooks[0].command).toBe('npx --no-install archrig hook claude');
+    expect(archrigHook.hooks[0].command).toBe('npx --no-install archrig hook claude || exit 2');
   });
 
   it('merges with existing Claude Code settings', () => {
@@ -83,7 +83,7 @@ describe('compiler', () => {
 
     const settings = JSON.parse(readFileSync(join(out, '.claude/settings.json'), 'utf-8'));
     expect(settings.hooks.PreToolUse).toHaveLength(1);
-    expect(settings.hooks.PreToolUse[0].hooks[0].command).toBe('npx --no-install archrig hook claude');
+    expect(settings.hooks.PreToolUse[0].hooks[0].command).toBe('npx --no-install archrig hook claude || exit 2');
   });
 
   it('generates GitHub Actions workflow', () => {

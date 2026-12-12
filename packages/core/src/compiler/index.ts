@@ -168,7 +168,8 @@ function generateClaudeSettings(outputDir: string): void {
     hooks: [
       {
         type: 'command',
-        command: 'npx --no-install archrig hook claude'
+        // Claude Code blocks only on exit code 2, so a missing or broken install must map to 2.
+        command: 'npx --no-install archrig hook claude || exit 2'
       }
     ]
   };

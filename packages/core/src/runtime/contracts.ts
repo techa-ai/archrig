@@ -106,6 +106,11 @@ export type RouteHandler = (req: IncomingMessage, res: ServerResponse) => Promis
 
 /** Read a JSON body with a size cap. Throws an Error with .status 400 or 413. */
 export async function readJsonBody(req: IncomingMessage, maxBytes = 1_000_000): Promise<unknown> {
+  const ct = req.headers['content-type'];
+  if (ct && !ct.startsWith('application/json')) {
+    throw Object.assign(new Error('content-type must be application/json'), { status: 415 });
+  }
+
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -113,11 +118,27 @@ export async function readJsonBody(req: IncomingMessage, maxBytes = 1_000_000): 
     if (size > maxBytes) throw Object.assign(new Error('body too large'), { status: 413 });
     chunks.push(chunk as Buffer);
   }
+
+  let parsed: unknown;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf-8') || 'null');
+    parsed = JSON.parse(Buffer.concat(chunks).toString('utf-8') || 'null');
   } catch {
     throw Object.assign(new Error('invalid JSON'), { status: 400 });
   }
+
+  function checkDepth(obj: unknown, depth: number, maxDepth: number): void {
+    if (depth > maxDepth) {
+      throw Object.assign(new Error('JSON depth exceeds limit'), { status: 400 });
+    }
+    if (obj && typeof obj === 'object') {
+      for (const val of Object.values(obj)) {
+        checkDepth(val, depth + 1, maxDepth);
+      }
+    }
+  }
+
+  checkDepth(parsed, 0, 20);
+  return parsed;
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {

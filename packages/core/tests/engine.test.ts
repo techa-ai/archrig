@@ -347,7 +347,7 @@ describe('Tool firewall', () => {
     });
 
     expect(verdict.action).toBe('block');
-    expect(verdict.reasons.some(r => r.includes('chaining'))).toBe(true);
+    expect(verdict.reasons.some(r => r.includes('chaining') || r.includes('dangerous construct'))).toBe(true);
   });
 
   it('blocks pipe and redirection', () => {

@@ -9,6 +9,7 @@ const COMMANDS: Record<string, { load: () => Promise<{ run: (args: string[]) => 
   'mcp-proxy': { load: () => import('./commands/mcp-proxy.js'), help: 'mcp-proxy -- <cmd...>     Enforce policy in front of another MCP server' },
   gateway: { load: () => import('./commands/gateway.js'), help: 'gateway [--port 8787]     Run the policy gateway for model APIs' },
   hook: { load: () => import('./commands/hook.js'), help: 'hook claude               Claude Code PreToolUse hook (reads stdin)' },
+  managed: { load: () => import('./commands/managed.js'), help: 'managed claude|verify     Generate or verify managed settings' },
   identity: { load: () => import('./commands/identity.js'), help: 'identity issue|verify     Short-lived agent tokens' },
   keys: { load: () => import('./commands/keys.js'), help: 'keys generate             Create signing keys in .archrig/keys' },
   a2a: { load: () => import('./commands/a2a.js'), help: 'a2a sign|verify           Sign and verify agent to agent messages' },
@@ -22,13 +23,14 @@ const COMMANDS: Record<string, { load: () => Promise<{ run: (args: string[]) => 
   redteam: { load: () => import('./commands/redteam.js'), help: 'redteam [--json] [--out f] Attack your own policy and report what got through' },
   bench: { load: () => import('./commands/bench.js'), help: 'bench [--detectors a,b] [--out f]  Detection benchmark on public datasets' },
   server: { load: () => import('./commands/server.js'), help: 'server --data <dir>       Hosted control plane: registry, ledger, dashboard, SSO' },
+  siem: { load: () => import('./commands/siem.js'), help: 'siem export|forward       Export ledger to OCSF/CEF or forward to SIEM' },
 };
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   const entry = command ? COMMANDS[command] : undefined;
   if (!entry) {
-    console.log('ArchRig v0.4.1, open framework for governing AI agents\n\nUsage:\n' +
+    console.log('ArchRig v0.5.0, open framework for governing AI agents\n\nUsage:\n' +
       Object.values(COMMANDS).map((c) => '  archrig ' + c.help).join('\n') + '\n\nDocs: https://archrig.com/docs');
     if (command && command !== 'help' && command !== '--help') process.exit(1);
     return;

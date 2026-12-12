@@ -1,0 +1,261 @@
+# Hardened Kubernetes deployment for ArchRig console (Australian federal government self-hosting).
+# Includes NetworkPolicy, PodDisruptionBudget, securityContext, resource limits. Single replica by design.
+# Apply with: kubectl apply -f kubernetes.yaml
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: archrig
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: archrig-admin-token
+  namespace: archrig
+type: Opaque
+stringData:
+  admin_token: "REPLACE_WITH_SECURE_TOKEN"
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archrig-data
+  namespace: archrig
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: archrig-config
+  namespace: archrig
+data:
+  config.yaml: |
+    org:
+      name: "Your Organization"
+    sso:
+      issuer: "https://login.example.gov.au"
+      client_id: "archrig-console"
+      audience: "archrig-console"
+      approver_groups: ["archrig-approvers", "admins"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: archrig-console
+  namespace: archrig
+  labels:
+    app: archrig-console
+spec:
+  # One writer only: the audit ledger is a hash chained file, and two pods appending to it
+  # would break the chain. Recreate stops the old pod before the new one mounts the volume.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: archrig-console
+  template:
+    metadata:
+      labels:
+        app: archrig-console
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: archrig
+        image: archrig-console:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8040
+          protocol: TCP
+        env:
+        - name: ARCHRIG_DATA
+          value: /data
+        - name: HOST
+          value: "0.0.0.0"
+        - name: PORT
+          value: "8040"
+        - name: ARCHRIG_PUBLIC_URL
+          value: "https://archrig.example.gov.au"
+        - name: ARCHRIG_TRUSTED_PROXY
+          value: "true"
+        - name: ARCHRIG_ADMIN_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: archrig-admin-token
+              key: admin_token
+        - name: NODE_OPTIONS
+          value: "--max-old-space-size=1024"
+        - name: NODE_ENV
+          value: production
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        - name: config
+          mountPath: /app/config.yaml
+          subPath: config.yaml
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: archrig-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 100Mi
+      - name: config
+        configMap:
+          name: archrig-config
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: archrig-console
+  namespace: archrig
+  labels:
+    app: archrig-console
+spec:
+  type: ClusterIP
+  selector:
+    app: archrig-console
+  ports:
+  - name: http
+    port: 8040
+    targetPort: http
+    protocol: TCP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: archrig-console-policy
+  namespace: archrig
+spec:
+  podSelector:
+    matchLabels:
+      app: archrig-console
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 8040
+  egress:
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+  - to:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 8040
+  - ports:
+    - protocol: TCP
+      port: 443
+
+---
+# PodDisruptionBudget: with a single writer, maxUnavailable 0 would block node drains forever,
+# so this budget only documents intent. Plan maintenance windows for node drains instead.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: archrig-console-pdb
+  namespace: archrig
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: archrig-console
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: archrig-console-ingress
+  namespace: archrig
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - archrig.example.gov.au
+    secretName: archrig-tls
+  rules:
+  - host: archrig.example.gov.au
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: archrig-console
+            port:
+              name: http

@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual, generateKeyPairSync, createPr
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { MergedConfig } from '../types.js';
-import { sendJson, type Authenticate, type Principal, type RouteHandler } from '../runtime/contracts.js';
+import { sendJson, type Authenticate, type Principal, type RouteHandler, EVENTS, ledgerPath } from '../runtime/contracts.js';
 import { createRegistryHandler } from '../registry/server.js';
 import { createCentralLedgerHandler, listTeamLedgers } from '../ledger/central.js';
 import { createDashboardHandler } from '../dashboard/index.js';
@@ -12,6 +12,8 @@ import { startDemoSeeder } from './demo.js';
 import { createControlHandler, consoleView } from '../control/server.js';
 import { createSsoAuthenticate } from '../sso/authenticate.js';
 import { discover, verifyIdToken } from '../sso/oidc.js';
+import { RateLimiter, checkRateLimit, getClientIp, bodyLimitFor, enforceRequestLimits, setSecurityHeaders, setCookiePrefix, validateDemoMode } from './hardening.js';
+import { AuditLedger } from '../ledger/index.js';
 
 export interface ControlPlaneOptions {
   dataDir: string;
@@ -29,10 +31,13 @@ export interface ControlPlaneOptions {
    */
   demo?: boolean;
   demoIntervalMs?: number;
+  /** Trust X-Forwarded-For from a reverse proxy for IP logging and rate limits. */
+  trustedProxy?: boolean;
 }
 
-const SESSION_COOKIE = 'archrig_session';
 const PENDING_TTL_MS = 10 * 60 * 1000;
+const SESSION_IDLE_MS = 30 * 60 * 1000;
+const SESSION_ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 
 function b64url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -63,15 +68,10 @@ function loadRegistryKey(dataDir: string): KeyObject {
   return createPrivateKey(readFileSync(path, 'utf-8'));
 }
 
-export function securityHeaders(res: ServerResponse): void {
-  res.setHeader('x-content-type-options', 'nosniff');
-  res.setHeader('x-frame-options', 'DENY');
-  res.setHeader('referrer-policy', 'no-referrer');
-  res.setHeader('strict-transport-security', 'max-age=31536000');
-}
-
 export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ server: Server; port: number; close: () => Promise<void> }> {
   const { dataDir } = opts;
+  validateDemoMode(opts.demo || false, opts.adminToken, !!(opts.config.sso?.issuer && opts.config.sso.client_id));
+
   // For browser sign-in the ID token audience is the client id unless set explicitly.
   const config: MergedConfig = opts.config.sso?.client_id && !opts.config.sso.audience
     ? { ...opts.config, sso: { ...opts.config.sso, audience: opts.config.sso.client_id } }
@@ -80,6 +80,11 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
   const stateRoot = join(dataDir, 'state');
   mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
 
+  const auditLedger = new AuditLedger(ledgerPath(stateRoot));
+  const rateLimiter = new RateLimiter();
+  const trustedProxy = opts.trustedProxy || false;
+  const cookieName = setCookiePrefix(opts.publicUrl);
+
   // Bearer auth: SSO ID tokens and ar1 agent tokens (signing key lives in the state root).
   const bearerAuth = createSsoAuthenticate({ config, root: stateRoot, fetchImpl });
   // Demo mode keeps an internal admin token for its own activity generator; it never leaves the process.
@@ -87,8 +92,8 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
   const adminToken = opts.adminToken ?? demoToken;
   const adminHash = adminToken ? sha256(adminToken) : undefined;
 
-  // Browser sessions: session id -> ID token. The ID token is re-verified on every request.
-  const sessions = new Map<string, { idToken: string; exp: number }>();
+  // Browser sessions: session id -> { ID token, expiry, created, last activity }.
+  const sessions = new Map<string, { idToken: string; exp: number; created: number; lastActivity: number }>();
   const pending = new Map<string, { verifier: string; nonce: string; at: number }>();
 
   const realAuthenticate: Authenticate = async (req) => {
@@ -100,25 +105,59 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
         return { subject: 'bootstrap-admin', roles: ['admin', 'approver', 'viewer'], via: 'local' } as Principal;
       }
     }
-    if (bearer) return bearerAuth(req);
-    const sid = parseCookies(req)[SESSION_COOKIE];
+    // Not the admin token: it may still be an SSO ID token or an ar1 agent token.
+    if (bearer) {
+      const p = await bearerAuth(req);
+      if (!p) {
+        const ip = getClientIp(req, trustedProxy);
+        const lockedNow = rateLimiter.recordFailure(ip);
+        auditLedger.append(EVENTS.tokenRejected, { reason: 'invalid bearer token', ip, lockedOut: lockedNow });
+      }
+      return p;
+    }
+    const sid = parseCookies(req)[cookieName];
     const s = sid ? sessions.get(sid) : undefined;
     if (!s) return null;
-    if (s.exp * 1000 < Date.now()) { sessions.delete(sid!); return null; }
+    const now = Date.now();
+    if (s.exp * 1000 < now || now - s.created > SESSION_ABSOLUTE_MS || now - s.lastActivity > SESSION_IDLE_MS) {
+      sessions.delete(sid!);
+      return null;
+    }
+    s.lastActivity = now;
     return bearerAuth({ headers: { authorization: 'Bearer ' + s.idToken } } as IncomingMessage);
   };
-  const authenticate: Authenticate = async (req) =>
+  // The principal of each request, kept for the admin audit record written when the response ends.
+  const principals = new WeakMap<IncomingMessage, Principal | null>();
+  const authenticateInner: Authenticate = async (req) =>
     (await realAuthenticate(req)) ?? (opts.demo ? ({ subject: 'demo-visitor', roles: ['approver', 'viewer'], via: 'local' } as Principal) : null);
+  const authenticate: Authenticate = async (req) => {
+    const p = await authenticateInner(req);
+    principals.set(req as IncomingMessage, p);
+    return p;
+  };
 
   const handlers: RouteHandler[] = [
     createRegistryHandler({ dataDir: join(dataDir, 'registry'), authenticate, signingKey: loadRegistryKey(dataDir), ledgerPath: join(stateRoot, '.archrig', 'ledger.jsonl') }),
     createCentralLedgerHandler({ dataDir: join(dataDir, 'ledger'), authenticate }),
     createControlHandler({ dataDir, authenticate }),
-    createDashboardHandler({ root: stateRoot, authenticate, consoleControl: () => consoleView(dataDir), demo: !!opts.demo, teamLedgers: () => listTeamLedgers(join(dataDir, 'ledger')), ssoLogin: !!(config.sso?.issuer && config.sso.client_id && opts.publicUrl) }),
+    createDashboardHandler({
+      root: stateRoot,
+      authenticate,
+      consoleControl: () => consoleView(dataDir),
+      demo: !!opts.demo,
+      teamLedgers: () => listTeamLedgers(join(dataDir, 'ledger')),
+      ssoLogin: !!(config.sso?.issuer && config.sso.client_id && opts.publicUrl),
+      publicUrl: opts.publicUrl,
+    }),
   ];
 
   async function handleAuth(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     if (!url.pathname.startsWith('/auth/')) return false;
+
+    if (!checkRateLimit(req, res, rateLimiter, trustedProxy, true)) {
+      return true;
+    }
+
     const sso = config.sso;
     if (!sso?.issuer || !sso.client_id || !opts.publicUrl) {
       sendJson(res, 404, { error: 'browser sign-in is not configured' });
@@ -170,22 +209,28 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
       }
       if (claims.nonce !== p.nonce) {
         sendJson(res, 401, { error: 'sign-in failed' });
+        auditLedger.append(EVENTS.ssoRejected, { reason: 'nonce mismatch', ip: getClientIp(req, trustedProxy) });
         return true;
       }
       const sid = b64url(randomBytes(32));
-      sessions.set(sid, { idToken: body.id_token, exp: claims.exp });
-      const maxAge = Math.max(60, claims.exp - Math.floor(Date.now() / 1000));
-      res.writeHead(302, {
-        location: '/dashboard',
-        'set-cookie': `${SESSION_COOKIE}=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
-      });
+      const now = Date.now();
+      sessions.set(sid, { idToken: body.id_token, exp: claims.exp, created: now, lastActivity: now });
+      const maxAge = Math.min(SESSION_ABSOLUTE_MS / 1000, Math.max(60, claims.exp - Math.floor(now / 1000)));
+      const cookieAttrs = opts.publicUrl?.startsWith('https://')
+        ? `${cookieName}=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`
+        : `${cookieName}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+      auditLedger.append(EVENTS.ssoLogin, { subject: claims.sub, email: claims.email, ip: getClientIp(req, trustedProxy) });
+      res.writeHead(302, { location: '/dashboard', 'set-cookie': cookieAttrs });
       res.end();
       return true;
     }
     if (url.pathname === '/auth/logout') {
-      const sid = parseCookies(req)[SESSION_COOKIE];
-      if (sid) sessions.delete(sid);
-      res.writeHead(302, { location: '/dashboard', 'set-cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+      const sid = parseCookies(req)[cookieName];
+      if (sid) {
+        if (sessions.has(sid)) auditLedger.append(EVENTS.ssoLogin, { action: 'logout', ip: getClientIp(req, trustedProxy) });
+        sessions.delete(sid);
+      }
+      res.writeHead(302, { location: '/dashboard', 'set-cookie': `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
       res.end();
       return true;
     }
@@ -193,9 +238,35 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
   }
 
   const server = createServer(async (req, res) => {
-    securityHeaders(res);
+    setSecurityHeaders(res, opts.publicUrl);
     try {
       const url = new URL(req.url || '/', 'http://localhost');
+      if (!enforceRequestLimits(req, res, bodyLimitFor(url.pathname))) return;
+
+      // Admin audit: every state changing API request is recorded with who, from where and the
+      // outcome, including refusals. Reads are not recorded.
+      if (req.method !== 'GET' && req.method !== 'HEAD' && url.pathname.startsWith('/api/')) {
+        res.on('finish', () => {
+          const p = principals.get(req);
+          try {
+            auditLedger.append('console_request' as any, {
+              method: req.method,
+              path: url.pathname.slice(0, 200),
+              principal: p?.subject ?? null,
+              via: p?.via ?? null,
+              ip: getClientIp(req, trustedProxy),
+              status: res.statusCode,
+              outcome: res.statusCode < 400 ? 'success' : res.statusCode === 401 || res.statusCode === 403 ? 'denied' : 'failed',
+            });
+          } catch { /* the audit write must never crash the server */ }
+        });
+      }
+      const isAuthPath = url.pathname.startsWith('/auth/');
+
+      if (!isAuthPath && url.pathname !== '/healthz' && url.pathname !== '/') {
+        if (!checkRateLimit(req, res, rateLimiter, trustedProxy, false)) return;
+      }
+
       if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
       if (url.pathname === '/') { res.writeHead(302, { location: '/dashboard' }); res.end(); return; }
       if (await handleAuth(req, res, url)) return;
@@ -207,11 +278,23 @@ export async function startControlPlane(opts: ControlPlaneOptions): Promise<{ se
     }
   });
 
+  server.requestTimeout = 60000;
+  server.headersTimeout = 61000;
+  server.keepAliveTimeout = 5000;
+
   const port = await new Promise<number>((resolve) => {
     server.listen(opts.port ?? 8040, opts.host ?? '127.0.0.1', () => resolve((server.address() as any).port));
   });
   const seeder = opts.demo && demoToken
     ? startDemoSeeder({ dataDir, baseUrl: `http://127.0.0.1:${port}`, token: adminToken!, intervalMs: opts.demoIntervalMs })
     : undefined;
-  return { server, port, close: () => new Promise((r) => { seeder?.stop(); server.close(() => r()); }) };
+  return {
+    server,
+    port,
+    close: () => new Promise((r) => {
+      rateLimiter.stop();
+      seeder?.stop();
+      server.close(() => r());
+    })
+  };
 }

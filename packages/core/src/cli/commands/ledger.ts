@@ -3,12 +3,16 @@ import { writeCheckpoint, verifyAgainstCheckpoints } from '../../ledger/anchor.j
 import { pushLedger, createCentralLedgerHandler } from '../../ledger/central.js';
 import { loadConfig } from '../../policy/loader.js';
 import { findConfig } from '../util.js';
-import { existsSync, statSync } from 'fs';
+import { existsSync, statSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { createServer } from 'http';
 import type { Principal } from '../../runtime/contracts.js';
 import { randomBytes } from 'crypto';
 import { loadSession } from '../../sso/login.js';
+import { Signer } from '../../crypto/signer.js';
+import { LocalEd25519Signer } from '../../crypto/local-ed25519.js';
+import { LocalEcdsaSigner } from '../../crypto/local-ecdsa.js';
+import { AwsKmsSigner } from '../../crypto/aws-kms.js';
 
 const CHECKPOINTS = 'archrig-checkpoints.jsonl';
 
@@ -43,6 +47,8 @@ export async function run(args: string[]): Promise<void> {
     const params = parseArgs(args.slice(1));
     const anchorsPath = params.get('anchors');
     const publicKeyPath = params.get('pubkey');
+    const trustedKeysPath = params.get('trusted-keys');
+    const tsaCertPath = params.get('tsa-cert');
 
     // Chain verification
     const ledger = new AuditLedger('.archrig/ledger.jsonl');
@@ -66,25 +72,121 @@ export async function run(args: string[]): Promise<void> {
       console.log('No checkpoints yet: only the chain was checked. Run archrig ledger anchor to protect history.');
       return;
     }
-    const checkpointResult = verifyAgainstCheckpoints(root, { anchorsPath: file, publicKeyPath });
+    const checkpointResult = verifyAgainstCheckpoints(root, {
+      anchorsPath: file,
+      publicKeyPath,
+      trustedKeysPath,
+      tsaCertPath
+    });
     if (!checkpointResult.valid) {
       console.error('Checkpoint verification failed:');
       checkpointResult.errors.forEach(err => console.error(`  ${err}`));
       process.exit(1);
     }
+
+    // Report timestamps if present
+    const checkpoints = readFileSync(file, 'utf-8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
+    let hasTimestamps = false;
+    for (let i = 0; i < checkpoints.length; i++) {
+      const cp = checkpoints[i];
+      if (cp.timestamp) {
+        hasTimestamps = true;
+        console.log(`Checkpoint ${i}: timestamped at ${cp.timestamp.genTime} by ${cp.timestamp.tsa}`);
+      }
+    }
+
     console.log(`Checkpoint verification passed against ${file}.`);
+    if (!trustedKeysPath && !process.env.ARCHRIG_TRUSTED_KEYS_FILE) {
+      console.log('Note: the only trusted key was the one in .archrig/keys inside this repository. Someone who can rewrite the repository can replace it. Keep the public key elsewhere and pass it with --trusted-keys.');
+    }
   } else if (subcommand === 'anchor') {
     const params = parseArgs(args.slice(1));
     const to = params.get('to');
+    const signerType = params.get('signer') || 'ed25519';
+    const kmsKey = params.get('kms-key');
+    const kmsRegion = params.get('kms-region') || process.env.AWS_REGION;
+    const tsaUrl = params.get('tsa');
+    const tsaCertPath = params.get('tsa-cert');
 
     try {
       const config = loadConfig(findConfig());
       const org = config.org.name;
       const dest = to || config.ledger?.anchors?.[0];
 
-      writeCheckpoint(root, { to: dest, org });
+      // Build signer
+      let signer: Signer;
+      switch (signerType) {
+        case 'ed25519':
+          signer = new LocalEd25519Signer(root);
+          break;
+        case 'p256':
+          signer = new LocalEcdsaSigner(root, 'prime256v1');
+          break;
+        case 'p384':
+          signer = new LocalEcdsaSigner(root, 'secp384r1');
+          break;
+        case 'kms':
+          if (!kmsKey) {
+            console.error('Error: --kms-key required when using --signer kms');
+            process.exit(1);
+          }
+          if (!kmsRegion) {
+            console.error('Error: --kms-region or AWS_REGION required when using --signer kms');
+            process.exit(1);
+          }
+          signer = new AwsKmsSigner({ region: kmsRegion, keyId: kmsKey });
+          break;
+        default:
+          console.error(`Error: unknown signer type ${signerType}. Use ed25519, p256, p384, or kms.`);
+          process.exit(1);
+      }
+
+      await writeCheckpoint(root, { to: dest, org, signer, tsaUrl, tsaCertPath });
       console.log(`Checkpoint written${dest ? ` to ${dest}/${CHECKPOINTS}` : ' to .archrig/anchors'}.`);
+      if (tsaUrl) {
+        console.log(`Timestamped by ${tsaUrl}.`);
+      }
       if (!dest) console.log('Warning: the default location is inside the repo. Anchor to a place the ledger writer cannot change.');
+    } catch (err) {
+      console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(1);
+    }
+  } else if (subcommand === 'pubkey') {
+    const params = parseArgs(args.slice(1));
+    const signerType = params.get('signer') || 'ed25519';
+    const kmsKey = params.get('kms-key');
+    const kmsRegion = params.get('kms-region') || process.env.AWS_REGION;
+
+    try {
+      let signer: Signer;
+      switch (signerType) {
+        case 'ed25519':
+          signer = new LocalEd25519Signer(root);
+          break;
+        case 'p256':
+          signer = new LocalEcdsaSigner(root, 'prime256v1');
+          break;
+        case 'p384':
+          signer = new LocalEcdsaSigner(root, 'secp384r1');
+          break;
+        case 'kms':
+          if (!kmsKey) {
+            console.error('Error: --kms-key required when using --signer kms');
+            process.exit(1);
+          }
+          if (!kmsRegion) {
+            console.error('Error: --kms-region or AWS_REGION required when using --signer kms');
+            process.exit(1);
+          }
+          signer = new AwsKmsSigner({ region: kmsRegion, keyId: kmsKey });
+          break;
+        default:
+          console.error(`Error: unknown signer type ${signerType}. Use ed25519, p256, p384, or kms.`);
+          process.exit(1);
+      }
+
+      const publicKeyPem = await signer.publicKeyPem();
+      console.log(publicKeyPem);
     } catch (err) {
       console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
@@ -173,11 +275,32 @@ export async function run(args: string[]): Promise<void> {
     // Keep process alive
     await new Promise(() => {});
   } else {
-    console.error('Usage: archrig ledger <verify|anchor|push|serve> [options]');
-    console.error('  verify [--anchors dir] [--pubkey file]');
-    console.error('  anchor [--to dir]');
+    console.error('Usage: archrig ledger <verify|anchor|push|serve|pubkey> [options]');
+    console.error('');
+    console.error('  verify [--anchors dir] [--trusted-keys file] [--tsa-cert file]');
+    console.error('    Verify ledger chain and checkpoints. Trusted keys from:');
+    console.error('      - .archrig/keys/ed25519.pub.pem (if present)');
+    console.error('      - --trusted-keys <file> (concatenated PEM public keys)');
+    console.error('      - ARCHRIG_TRUSTED_KEYS_FILE environment variable');
+    console.error('');
+    console.error('  anchor [--to dir] [--signer ed25519|p256|p384|kms]');
+    console.error('         [--kms-key arn] [--kms-region region]');
+    console.error('         [--tsa url] [--tsa-cert file]');
+    console.error('    Write a signed checkpoint. Signers:');
+    console.error('      ed25519: local key (default, backward compatible)');
+    console.error('      p256: ECDSA P-256 (ISM approved)');
+    console.error('      p384: ECDSA P-384 (ISM approved, recommended)');
+    console.error('      kms: AWS KMS P-384 (requires --kms-key and --kms-region/AWS_REGION)');
+    console.error('    TSA: optional RFC 3161 timestamp (requires --tsa and optionally --tsa-cert)');
+    console.error('');
+    console.error('  pubkey [--signer ed25519|p256|p384|kms] [--kms-key arn] [--kms-region region]');
+    console.error('    Print public key PEM for distribution as a trusted key');
+    console.error('');
     console.error('  push [--url URL] [--token TOKEN]');
+    console.error('    Push ledger to central collector');
+    console.error('');
     console.error('  serve --data DIR [--port PORT]');
+    console.error('    Run central ledger collector');
     process.exit(1);
   }
 }

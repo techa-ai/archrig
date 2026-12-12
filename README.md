@@ -10,6 +10,7 @@ ArchRig Core is open source under the Apache License 2.0. It runs on your own ma
 - **People stay in charge.** Approvals that are used once, multi person approval, and a kill switch per agent, per team or for everyone.
 - **Proof.** A hash chained, signed audit ledger with external checkpoints, claim checks ("tests pass" is checked against evidence), red teaming built from your own policy, and benchmarks on public datasets.
 - **One console for many teams.** `archrig server` gives a signed policy registry (org and team layers can only tighten rules), a central ledger, a dashboard and OpenID Connect sign in.
+- **Built for regulated and government use.** `archrig managed claude` locks the hook machine wide with Claude Code managed settings. `archrig siem forward` sends every decision to Splunk, Sentinel, syslog over TLS or OpenTelemetry in OCSF. Checkpoints can be signed with ECDSA P-384 in AWS KMS and timestamped by an RFC 3161 authority. Releases carry SLSA build provenance and a CycloneDX SBOM. The console ships with rate limits, lockout, an admin audit trail and a hardened container kit in `deploy/`.
 
 ## Quick start
 ArchRig is not on npm yet. Build it once, then install it into your project:
@@ -37,6 +38,8 @@ Full docs: https://archrig.com/docs. Live console demo: https://demo.archrig.com
 ## Repository
 - `packages/core` CLI, enforcement points, ledger, console server and tests
 - `spec` the framework, controls, threat model and standards mapping
+- `deploy` hardened container, Docker Compose and Kubernetes files for self hosting
+- `docs` supply chain verification and managed settings rollout
 
 ## Support and hosting
 Core is free forever. Techa offers a managed console, guided setup and support with an SLA: https://archrig.com/pricing.

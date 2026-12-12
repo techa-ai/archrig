@@ -1,0 +1,21 @@
+# Caddy reverse proxy for ArchRig console with automatic TLS.
+# Replace archrig.example.com with your domain. Caddy fetches Let's Encrypt certificates automatically.
+
+archrig.example.com {
+	reverse_proxy archrig:8040 {
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+
+	log {
+		output file /data/access.log
+	}
+}

@@ -1,0 +1,77 @@
+# ArchRig console with Caddy TLS termination for self-hosting.
+# Caddy handles TLS, ArchRig runs hardened behind it with no exposed capabilities.
+
+version: '3.8'
+
+services:
+  archrig:
+    build: ..
+    container_name: archrig-console
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - archrig-net
+    volumes:
+      - archrig-data:/data
+      - /tmp
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=100m
+    environment:
+      ARCHRIG_DATA: /data
+      HOST: 0.0.0.0
+      PORT: 8040
+      ARCHRIG_PUBLIC_URL: https://archrig.example.com
+      ARCHRIG_ADMIN_TOKEN_FILE: /run/secrets/admin_token
+      ARCHRIG_TRUSTED_PROXY: "true"
+      NODE_OPTIONS: --max-old-space-size=512
+    secrets:
+      - admin_token
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "require('http').get('http://127.0.0.1:8040/healthz', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: archrig-caddy
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - archrig-net
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      archrig:
+        condition: service_healthy
+
+networks:
+  archrig-net:
+    driver: bridge
+
+volumes:
+  archrig-data:
+    driver: local
+  caddy-data:
+    driver: local
+  caddy-config:
+    driver: local
+
+secrets:
+  admin_token:
+    file: ./secrets/admin_token.txt
