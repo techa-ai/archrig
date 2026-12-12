@@ -1,0 +1,12 @@
+ArchRig Core
+Copyright 2026 Techa Pty Ltd
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+"ArchRig" and the ArchRig logo are trademarks of Techa Pty Ltd. The licence does not grant
+permission to use them, except to describe where the software came from.
+
+The optional local detector downloads the model protectai/deberta-v3-base-prompt-injection-v2
+(Apache License 2.0) at first use. Benchmark datasets are fetched from their public sources at
+run time and keep their own licences: deepset/prompt-injections (Apache 2.0),
+Lakera/gandalf_ignore_instructions (MIT), rajpurkar/squad (CC BY-SA 4.0).

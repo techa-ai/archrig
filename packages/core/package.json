@@ -37,5 +37,13 @@
   "optionalDependencies": {
     "@huggingface/transformers": "^4.3.2"
   },
-  "homepage": "https://archrig.com"
+  "homepage": "https://archrig.com",
+  "files": [
+    "dist",
+    "schema",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ]
 }
