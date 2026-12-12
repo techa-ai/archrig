@@ -46,7 +46,9 @@ export async function startGateway(opts: GatewayOptions, deps?: GatewayDeps): Pr
   const host = opts.host || '127.0.0.1';
 
   const ledger = new AuditLedger(ledgerPath(opts.root, opts.config.ledger?.path));
-  const signingKey = opts.config.identity?.required ? realDeps.loadSigningKey(opts.root) : Buffer.alloc(0);
+  // With a register in strict mode, names must come from signed tokens, never a header the caller picks.
+  const requireToken = Boolean(opts.config.identity?.required || opts.config.identity?.registered_only);
+  const signingKey = requireToken ? realDeps.loadSigningKey(opts.root) : Buffer.alloc(0);
   const limiter = new GatewayLimiter(join(opts.root, '.archrig', 'gateway-usage.json'));
 
   let server: Server | null = null;
@@ -136,7 +138,7 @@ async function handleProxyRequest(
   // Verify agent identity
   let agent = 'unknown';
   let task: TaskScope | undefined;
-  if (opts.config.identity?.required) {
+  if (opts.config.identity?.required || opts.config.identity?.registered_only) {
     const token = req.headers['x-archrig-agent-token'] as string;
     if (!token) {
       ledger.append(EVENTS.tokenRejected, { reason: 'missing', timestamp: new Date().toISOString() });

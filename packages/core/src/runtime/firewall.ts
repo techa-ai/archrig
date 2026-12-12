@@ -6,7 +6,7 @@ import { matchGlob } from './glob.js';
 import { scanSecrets } from './secrets.js';
 import { parseShell, matchCommandPrefix } from './shell.js';
 import { canonicalizePath, escapesRoot } from './paths.js';
-import { checkAgent, scopeReasons } from '../identity/register.js';
+import { checkAgent, scopeReasons, pathValues } from '../identity/register.js';
 
 interface EvalContext {
   reasons: string[];
@@ -40,7 +40,7 @@ const TOOL_ALIASES: Record<string, string[]> = {
 export function toolNames(tool: string): string[] {
   const parts = tool.split('__');
   const names = parts.length >= 3 && parts[0] === 'mcp' ? [tool, parts.slice(2).join('__')] : [tool];
-  return [...names, ...(TOOL_ALIASES[tool] ?? [])];
+  return [...names, ...(TOOL_ALIASES[tool.toLowerCase()] ?? [])];
 }
 
 function matchesAny(pattern: string, tool: string): boolean {
@@ -171,16 +171,11 @@ export function evaluateToolCall(config: MergedConfig, call: ToolCall): ToolVerd
 
 /** Check path-like arguments against forbidden paths. */
 function checkPathArgs(config: MergedConfig, call: ToolCall, ctx: EvalContext): void {
-  const pathKeys = ['file_path', 'path', 'paths', 'file', 'filename', 'target', 'cwd', 'notebook_path'];
   const root = process.cwd();
 
-  for (const key of pathKeys) {
-    const value = call.args[key];
-    if (!value) continue;
-
-    const paths = Array.isArray(value) ? value : [value];
-
-    for (const p of paths) {
+  // Path values at any depth, so nested shapes like edits[].file_path are checked too.
+  {
+    for (const p of pathValues(call.args)) {
       if (typeof p !== 'string') continue;
 
       // Check for path traversal

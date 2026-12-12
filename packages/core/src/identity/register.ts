@@ -92,6 +92,19 @@ function toolAllowed(patterns: string[], tool: string): boolean {
   return patterns.some((p) => names.some((n) => matchGlob(p.toLowerCase(), n)));
 }
 
+/** Every path value in the arguments, at any depth (for example MultiEdit edits[].file_path). */
+export function pathValues(args: unknown, depth = 0, out: string[] = []): string[] {
+  if (depth > 6 || args === null || typeof args !== 'object') return out;
+  for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
+    if (PATH_KEYS.includes(k)) {
+      for (const p of Array.isArray(v) ? v : [v]) if (typeof p === 'string') out.push(p);
+    } else if (typeof v === 'object') {
+      pathValues(v, depth + 1, out);
+    }
+  }
+  return out;
+}
+
 /** Search tools with no path search the whole repo. */
 const SEARCH_TOOLS = new Set(['glob', 'grep']);
 
@@ -129,11 +142,8 @@ export function scopeReasons(
       if (SEARCH_TOOLS.has(tool.toLowerCase()) && PATH_KEYS.every((k) => args[k] === undefined)) {
         reasons.push(`Search with no path covers the whole repo, outside ${name}`);
       }
-      for (const key of PATH_KEYS) {
-        const v = args[key];
-        for (const p of Array.isArray(v) ? v : v === undefined ? [] : [v]) {
-          if (typeof p === 'string' && !pathAllowed(paths, p, root)) reasons.push(`Path ${p} is outside ${name}`);
-        }
+      for (const p of pathValues(args)) {
+        if (!pathAllowed(paths, p, root)) reasons.push(`Path ${p} is outside ${name}`);
       }
       // Shell commands: every argument that looks like a path must be inside the scope too.
       const command = SHELL_TOOLS.has(tool) ? (args.command ?? args.cmd) : undefined;

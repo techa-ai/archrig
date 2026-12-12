@@ -216,9 +216,9 @@ describe('gateway enforces register and limits end to end', () => {
   beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'archrig-gwlim-')); mkdirSync(join(root, '.archrig'), { recursive: true }); seen.length = 0; });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  const post = async (port: number, agent: string, body: any) => {
+  const post = async (port: number, agent: string, body: any, token?: string) => {
     const r = await fetch(`http://127.0.0.1:${port}/openai/v1/chat/completions`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-archrig-agent': agent }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { 'x-archrig-agent-token': token } : { 'x-archrig-agent': agent }) }, body: JSON.stringify(body),
     });
     return { status: r.status, retry: r.headers.get('retry-after'), text: await r.text() };
   };
@@ -230,22 +230,25 @@ describe('gateway enforces register and limits end to end', () => {
       agents: [{ id: 'bot', owner: 'Ops', purpose: 'Summaries', models: ['gpt-test'], limits: { requests_per_minute: 3, tokens_per_day: 1000 } }],
     });
     const gw = await startGateway({ config, root, port: 0 });
+    const key = loadSigningKey(root);
+    const tok = (agent: string) => issueToken(key, { agent });
     try {
       const msg = { model: 'gpt-test', messages: [{ role: 'user', content: 'hello' }], max_tokens: 5000 };
-      expect((await post(gw.port, 'stranger', msg)).status).toBe(403);
-      expect((await post(gw.port, 'bot', { ...msg, model: 'gpt-other' })).status).toBe(403);
+      expect((await post(gw.port, 'bot', msg)).status).toBe(401); // a header name is not enough
+      expect((await post(gw.port, '', msg, tok('stranger'))).status).toBe(403);
+      expect((await post(gw.port, '', { ...msg, model: 'gpt-other' }, tok('bot'))).status).toBe(403);
       expect(seen).toHaveLength(0);
 
-      expect((await post(gw.port, 'bot', msg)).status).toBe(200);
+      expect((await post(gw.port, '', msg, tok('bot'))).status).toBe(200);
       expect(seen[0].max_tokens).toBe(256);
 
       // Streaming: the usage chunk reaches the client and counts against the budget (600 + 600 > 1000).
-      const s = await post(gw.port, 'bot', { ...msg, stream: true });
+      const s = await post(gw.port, '', { ...msg, stream: true }, tok('bot'));
       expect(s.status).toBe(200);
       expect(seen[1].stream_options).toEqual({ include_usage: true });
       expect(s.text).toContain('"prompt_tokens":300');
 
-      const over = await post(gw.port, 'bot', msg);
+      const over = await post(gw.port, '', msg, tok('bot'));
       expect(over.status).toBe(429);
       expect(over.text).toMatch(/Daily token budget/);
       expect(Number(over.retry)).toBeGreaterThan(0);
@@ -281,5 +284,29 @@ describe('loadConfig accepts the folder that holds archrig.yaml', () => {
     writeFileSync(join(dir, 'archrig.yaml'), 'org:\n  name: folder\n');
     expect(loadConfig(dir).org.name).toBe('folder');
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('review fixes', () => {
+  it('checks nested paths such as edits[].file_path in the task scope and forbidden paths', () => {
+    const task = { id: 'T', tools: ['multiedit'], paths: ['src/billing/**'] };
+    const args = { edits: [{ file_path: 'src/billing/a.ts' }, { file_path: 'secrets/key.txt' }] };
+    expect(scopeReasons(undefined, task, 'multiedit', args, '/repo').join()).toMatch(/secrets\/key.txt is outside task T/);
+    const v = evaluateToolCall(base({ paths: { forbidden: ['.env'] } } as any), { agent: 'a', tool: 'multiedit', args: { edits: [{ file_path: '.env' }] } });
+    expect(v.action).toBe('block');
+  });
+
+  it('matches aliases without regard to case', () => {
+    expect(scopeReasons(undefined, { id: 'T', tools: ['write_file'] }, 'MultiEdit', {}, '/repo')).toEqual([]);
+  });
+
+  it('the gateway ignores the agent name header when the register is strict', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'archrig-gwstrict-'));
+    const config = base({ identity: { registered_only: true }, gateway: { upstreams: { openai: 'http://127.0.0.1:9' } }, agents: [{ id: 'bot', owner: 'o', purpose: 'p' }] });
+    const gw = await startGateway({ config, root, port: 0 });
+    try {
+      const r = await fetch(`http://127.0.0.1:${gw.port}/openai/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-archrig-agent': 'bot' }, body: JSON.stringify({ model: 'm', messages: [] }) });
+      expect(r.status).toBe(401);
+    } finally { await gw.close(); rmSync(root, { recursive: true, force: true }); }
   });
 });
