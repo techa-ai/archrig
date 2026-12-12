@@ -3,10 +3,11 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { evaluateToolCall } from '../src/runtime/engine.js';
 import { canonicalizePath, escapesRoot } from '../src/runtime/paths.js';
-import { mkdirSync, writeFileSync, symlinkSync, rmSync, existsSync } from 'fs';
+import { mkdirSync, writeFileSync, symlinkSync, rmSync, existsSync, mkdtempSync, realpathSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 
-const testRoot = '/tmp/archrig-firewall-paths-test';
+const testRoot = realpathSync(mkdtempSync(join(tmpdir(), 'archrig-firewall-paths-')));
 let originalCwd: string;
 
 beforeAll(() => {

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { startControlPlane } from '../src/server/index.js';
-import { remoteKillState, mirrorApproval, findRemoteApproval } from '../src/control/remote.js';
+import { remoteKillState, mirrorApproval, findRemoteApproval, consumeRemoteApproval } from '../src/control/remote.js';
 import { isKilledWithRemote } from '../src/control/killswitch.js';
 import { requestApproval, findApprovedWithRemote } from '../src/approvals/queue.js';
 import type { ArchRigConfig } from '../src/types.js';
@@ -537,5 +537,31 @@ describe('remote control plane', () => {
 
     delete process.env.ARCHRIG_CONTROL_TOKEN;
     rmSync(e2eRoot, { recursive: true, force: true });
+  });
+
+  it('end-to-end: parallel callers cannot both use one console approval', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'archrig-e2e-race-'));
+    const config: ArchRigConfig = { org: { name: 'test' }, control: { url: base, source: 'e2e-race', timeout_ms: 1500 } };
+    process.env.ARCHRIG_CONTROL_TOKEN = adminToken;
+    const approval = requestApproval(root, { agent: 'w', tool: 'send', argsHash: 'race1', summary: 'Send' }, 1, undefined, config);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const ok = await fetch(`${base}/api/control/approvals/e2e-race/${approval.id}/approve`, { method: 'POST', headers: { authorization: 'Bearer ' + adminToken } });
+    expect(ok.ok).toBe(true);
+    // Separate repo roots model separate machines: no shared local state, only the console.
+    const roots = [root, ...Array.from({ length: 5 }, () => mkdtempSync(join(tmpdir(), 'archrig-e2e-race-')))];
+    const results = await Promise.all(roots.map(r => findApprovedWithRemote(r, 'w', 'send', 'race1', config)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    delete process.env.ARCHRIG_CONTROL_TOKEN;
+    for (const r of roots) rmSync(r, { recursive: true, force: true });
+  });
+
+  it('a remote approval is not used when the consume call fails', async () => {
+    const config: ArchRigConfig = { org: { name: 'test' }, control: { url: 'http://127.0.0.1:9', source: 's' } };
+    process.env.ARCHRIG_CONTROL_TOKEN = 't';
+    const consumed = await consumeRemoteApproval(config, tmpdir(), 's', 'id', (async () => new Response('{}', { status: 400 })) as typeof fetch);
+    expect(consumed).toBe(false);
+    const unreachable = await consumeRemoteApproval(config, tmpdir(), 's', 'id', (async () => { throw new Error('down'); }) as typeof fetch);
+    expect(unreachable).toBe(false);
+    delete process.env.ARCHRIG_CONTROL_TOKEN;
   });
 });

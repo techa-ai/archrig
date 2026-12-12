@@ -77,11 +77,7 @@ function appendEntries(dataDir: string, source: string, entries: LedgerEntry[]):
   const ledgerPath = join(sourceDir, 'ledger.jsonl');
   const lines = entries.map(e => JSON.stringify(e)).join('\n') + '\n';
 
-  if (existsSync(ledgerPath)) {
-    appendFileSync(ledgerPath, lines);
-  } else {
-    writeFileSync(ledgerPath, lines, { mode: 0o600 });
-  }
+  appendFileSync(ledgerPath, lines, { mode: 0o600 });
 }
 
 /** Record a fork alert. */
@@ -90,11 +86,7 @@ function recordForkAlert(dataDir: string, alert: ForkAlert): void {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 
   const line = JSON.stringify(alert) + '\n';
-  if (existsSync(alertsPath)) {
-    appendFileSync(alertsPath, line);
-  } else {
-    writeFileSync(alertsPath, line, { mode: 0o600 });
-  }
+  appendFileSync(alertsPath, line, { mode: 0o600 });
 }
 
 /** Load all fork alerts. */

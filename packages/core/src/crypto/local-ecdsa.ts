@@ -49,7 +49,8 @@ export class LocalEcdsaSigner implements Signer {
         publicKeyEncoding: { type: 'spki', format: 'pem' }
       });
 
-      writeFileSync(keyPath, privateKey, { mode: 0o600 });
+      // wx: never follow a planted file or symlink when creating a new key.
+      writeFileSync(keyPath, privateKey, { mode: 0o600, flag: opts?.force ? 'w' : 'wx' });
       writeFileSync(join(keysDir, `ecdsa-${curve}.pub.pem`), publicKey, { mode: 0o644 });
       chmodSync(keysDir, 0o700);
     }

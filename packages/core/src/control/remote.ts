@@ -271,26 +271,28 @@ export async function consumeRemoteApproval(
   source: string,
   id: string,
   fetchImpl: typeof fetch = fetch
-): Promise<void> {
+): Promise<boolean> {
   if (!config.control?.url) {
-    return;
+    return false;
   }
 
   const token = resolveToken(config, root);
-  if (!token) return;
+  if (!token) return false;
 
   const timeout = config.control.timeout_ms ?? 1500;
 
   try {
     const url = `${config.control.url}/api/control/approvals/${encodeURIComponent(source)}/${encodeURIComponent(id)}/consume`;
-    await fetchImpl(url, {
+    const res = await fetchImpl(url, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`
       },
       signal: AbortSignal.timeout(timeout)
     });
+    // Only a 200 means this caller consumed it. A 400 means another caller already did.
+    return res.status === 200;
   } catch {
-    // Ignore errors
+    return false;
   }
 }

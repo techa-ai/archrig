@@ -35,7 +35,7 @@ function symbolExists(root: string, symbol: string): boolean {
     files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
       .split('\n').filter(f => SOURCE_EXT.test(f));
   } catch { return false; }
-  const def = new RegExp(`\\b(function|class|interface|type|enum|const|let|var|def|fn|func|struct)\\s+${symbol.replace(/\$/g, '\\$')}\\b`);
+  const def = new RegExp(`\\b(function|class|interface|type|enum|const|let|var|def|fn|func|struct)\\s+${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
   for (const f of files) {
     const abs = resolve(root, f);
     try {

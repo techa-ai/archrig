@@ -2,7 +2,7 @@
 import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { renameSync } from 'fs';
+import { renameSync, openSync, closeSync } from 'fs';
 import { AuditLedger as RealLedger } from '../ledger/index.js';
 import { loadConfig } from '../policy/loader.js';
 import { stateDir, ledgerPath, EVENTS } from '../runtime/contracts.js';
@@ -112,6 +112,16 @@ export function getApproval(root: string, id: string): ApprovalRecord | undefine
   return JSON.parse(readFileSync(path, 'utf-8')) as ApprovalRecord;
 }
 
+/** Atomically claim a single use approval. True for exactly one caller. */
+function claimApproval(root: string, id: string): boolean {
+  try {
+    closeSync(openSync(join(approvalsDir(root), `${id}.consumed`), 'wx', 0o600));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Find an existing approved record for exactly this agent, tool and args hash. */
 export function findApproved(root: string, agent: string, tool: string, argsHash: string): ApprovalRecord | undefined {
   const dir = approvalsDir(root);
@@ -128,7 +138,9 @@ export function findApproved(root: string, agent: string, tool: string, argsHash
       record.tool === tool &&
       record.argsHash === argsHash
     ) {
-      // Mark as consumed
+      // Claim it first. Hooks run as separate processes, so two parallel tool calls could
+      // both read this record as unused; only the one that creates the claim file wins.
+      if (!claimApproval(root, record.id)) continue;
       record.consumedAt = new Date().toISOString();
       writeApproval(root, record);
       return record;
@@ -149,9 +161,8 @@ export async function findApprovedWithRemote(root: string, agent: string, tool: 
     try {
       const remote = await findRemoteApproval(config, root, agent, tool, argsHash);
       if (remote) {
-        // Mark as consumed on remote
-        await consumeRemoteApproval(config, root, config.control.source, remote.id);
-        return remote;
+        // Use it only if the control plane confirms this caller consumed it.
+        if (await consumeRemoteApproval(config, root, config.control.source, remote.id)) return remote;
       }
     } catch {
       // Ignore remote errors

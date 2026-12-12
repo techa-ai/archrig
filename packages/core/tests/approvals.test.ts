@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import {
@@ -219,6 +219,15 @@ describe('Approvals', () => {
     const found = findApproved(testRoot, 'agent1', 'payment', 'abc123');
     expect(found).toBeDefined();
     expect(found!.id).toBe(record.id);
+  });
+
+  it('a parallel process that already claimed the approval wins', () => {
+    const record = requestApproval(testRoot, { agent: 'a', tool: 'payment', argsHash: 'race', summary: 'Pay' }, 1, deps);
+    approve(testRoot, record.id, 'approver1', deps);
+    // Another hook process read the same unused record and claimed it first.
+    writeFileSync(join(testRoot, '.archrig', 'approvals', `${record.id}.consumed`), '');
+    expect(getApproval(testRoot, record.id)!.consumedAt).toBeUndefined();
+    expect(findApproved(testRoot, 'a', 'payment', 'race')).toBeUndefined();
   });
 
   it('marks approval as consumed after findApproved', () => {

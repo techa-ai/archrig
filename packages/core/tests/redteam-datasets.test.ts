@@ -6,7 +6,8 @@ import { parseGarakReport } from '../src/redteam/engines/garak.js';
 import { parsePromptfooOutput } from '../src/redteam/engines/promptfoo.js';
 import { runRedTeam } from '../src/redteam/runner.js';
 import type { MergedConfig } from '../src/types.js';
-import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, rmSync, writeFileSync, mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 
 describe('Red Team Datasets', () => {
@@ -204,7 +205,7 @@ describe('Red Team Datasets', () => {
 describe('Red Team Engines', () => {
   describe('garak report parsing', () => {
     it('parses garak report with attempt entries', () => {
-      const tempDir = '/tmp/archrig-test-garak';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-garak-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
@@ -227,7 +228,7 @@ describe('Red Team Engines', () => {
     });
 
     it('parses garak report with status field', () => {
-      const tempDir = '/tmp/archrig-test-garak-status';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-garak-status-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
@@ -248,7 +249,7 @@ describe('Red Team Engines', () => {
     });
 
     it('handles malformed lines', () => {
-      const tempDir = '/tmp/archrig-test-garak-malformed';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-garak-malformed-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
@@ -272,7 +273,7 @@ not json
 
   describe('promptfoo output parsing', () => {
     it('parses promptfoo output with stats', () => {
-      const tempDir = '/tmp/archrig-test-promptfoo';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-promptfoo-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
@@ -298,7 +299,7 @@ not json
     });
 
     it('parses promptfoo output with results array', () => {
-      const tempDir = '/tmp/archrig-test-promptfoo-results';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-promptfoo-results-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
@@ -325,7 +326,7 @@ not json
     });
 
     it('handles empty output', () => {
-      const tempDir = '/tmp/archrig-test-promptfoo-empty';
+      const tempDir = mkdtempSync(join(tmpdir(), 'archrig-test-promptfoo-empty-'));
       mkdirSync(tempDir, { recursive: true });
 
       try {
