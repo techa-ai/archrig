@@ -11,7 +11,7 @@ import { loadConfig } from '../src/policy/loader.js';
 import { mergeLayers } from '../src/policy/merger.js';
 import { Principal } from '../src/runtime/contracts.js';
 import { Layer } from '../src/types.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 
 describe('Registry', () => {
   let testDir: string;

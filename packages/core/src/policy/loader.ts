@@ -1,7 +1,7 @@
 import { resolve as resolvePath } from 'path';
 import { existsSync } from 'fs';
 import { readFileSync } from 'fs';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import Ajv from 'ajv';
 import { ArchRigConfig, MergedConfig } from '../types.js';
 import { fileURLToPath } from 'url';

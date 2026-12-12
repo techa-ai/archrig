@@ -21,3 +21,7 @@ updates:
     directory: /deploy
     schedule:
       interval: weekly
+    ignore:
+      # Stay on the Node LTS line; move majors by hand when a new LTS ships.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
