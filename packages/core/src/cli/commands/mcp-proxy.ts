@@ -1,5 +1,4 @@
 // archrig mcp-proxy: runtime gateway for MCP clients.
-// OWNER: worker E.
 
 import { createProxy } from '../../mcpproxy/index.js';
 import { loadConfig } from '../../policy/loader.js';

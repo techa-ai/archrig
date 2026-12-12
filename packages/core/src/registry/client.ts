@@ -1,5 +1,4 @@
 // Registry policy client (pull, verify, cache).
-// OWNER: worker J.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

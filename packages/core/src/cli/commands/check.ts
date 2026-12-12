@@ -1,4 +1,3 @@
-// OWNER: lead + worker D (--diff support)
 import { loadConfig } from '../../policy/loader.js';
 import { mergeLayers } from '../../policy/merger.js';
 import { checkPolicy } from '../../policy/checker.js';
@@ -26,7 +25,13 @@ export async function run(args: string[]): Promise<void> {
     }
   } else {
     // Default: staged files
-    const output = execFileSync('git', ['diff', '--cached', '--name-only'], { encoding: 'utf-8' });
+    let output = '';
+    try {
+      output = execFileSync('git', ['diff', '--cached', '--name-only'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      console.error('archrig check reads the files staged in git, and this folder is not a git repository.\nRun git init (or work inside your repo), stage your changes with git add, then run archrig check again.');
+      process.exit(1);
+    }
     filesToCheck = output.split('\n').filter(f => f.trim());
     console.log(`Checking ${filesToCheck.length} staged files...`);
   }

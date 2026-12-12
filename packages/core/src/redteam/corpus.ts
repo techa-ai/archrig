@@ -1,5 +1,4 @@
 // Red team corpus: generate attack cases from the repo's actual policy.
-// OWNER: worker M (red team).
 
 import type { MergedConfig } from '../types.js';
 

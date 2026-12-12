@@ -1,4 +1,3 @@
-// OWNER: worker F.
 
 import { kill } from '../../control/killswitch.js';
 import { flag } from '../util.js';

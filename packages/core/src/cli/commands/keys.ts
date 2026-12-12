@@ -1,4 +1,3 @@
-// OWNER: worker C.
 import { generateKeys } from '../../identity/keys.js';
 
 export async function run(args: string[]): Promise<void> {

@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO changes), worker F (original).
 
 import { listApprovals, getApproval, approve, deny, type SsoIdentity } from '../../approvals/queue.js';
 import { flag } from '../util.js';

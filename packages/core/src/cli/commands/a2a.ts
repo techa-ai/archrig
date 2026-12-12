@@ -1,4 +1,3 @@
-// OWNER: worker C.
 import { signEnvelope, verifyEnvelope } from '../../a2a/sign.js';
 import { loadEd25519PrivateKey, loadEd25519PublicKey } from '../../identity/keys.js';
 import { readFileSync } from 'fs';

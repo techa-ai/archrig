@@ -1,4 +1,3 @@
-// OWNER: worker C (identity, keys, ledger anchoring, agent to agent signing).
 // Agent identity tokens for gateway and MCP proxy authentication (AR-DEF-01, AR-DEF-02).
 
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';

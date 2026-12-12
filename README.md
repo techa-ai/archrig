@@ -12,12 +12,26 @@ ArchRig Core is open source under the Apache License 2.0. It runs on your own ma
 - **One console for many teams.** `archrig server` gives a signed policy registry (org and team layers can only tighten rules), a central ledger, a dashboard and OpenID Connect sign in.
 
 ## Quick start
+ArchRig is not on npm yet. Build it once, then install it into your project:
 ```bash
-cd packages/core && npm install && npm run build
-cp examples/archrig.yaml ./archrig.yaml   # then edit it
-npx archrig build       # write instruction files for every AI
-npx archrig check       # check the repo against the policy
+git clone https://github.com/techa-ai/archrig && cd archrig
+npm ci && npm run build && (cd packages/core && npm pack)
+cd /path/to/your/project
+npm install --save-dev /path/to/archrig/packages/core/archrig-0.4.1.tgz
+cp node_modules/archrig/examples/archrig.yaml .   # then edit it
+npx archrig build
 ```
+`archrig build` writes instruction files for each AI (CLAUDE.md, AGENTS.md, GEMINI.md, Copilot and Cursor rules). If you already have one of those files, your text is kept and ArchRig adds its own block. It also registers the Claude Code hook in `.claude/settings.json`, so from the next Claude Code session every tool call is checked against your policy before it runs. Inside a git repository it adds pre-commit and pre-push checks, without replacing hooks you already have.
+
+Try the hook by hand:
+```bash
+echo '{"session_id":"s1","tool_name":"Read","tool_input":{"file_path":".env"},"cwd":"'$PWD'","hook_event_name":"PreToolUse"}' | npx archrig hook claude
+# {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",...}}
+```
+For other agents and APIs, put `archrig mcp-proxy` in front of MCP servers and point model clients at `archrig gateway`. Every command has `--help`.
+
+Run the tests: `npm test` in the clone.
+
 Full docs: https://archrig.com/docs. Live console demo: https://demo.archrig.com. Signed test evidence: https://archrig.com/evidence.
 
 ## Repository

@@ -1,5 +1,4 @@
 // Runtime policy engine: text scanning and tool call evaluation.
-// OWNER: worker A (runtime engine).
 
 import type { MergedConfig } from '../types.js';
 import type { TextVerdict, ToolCall, ToolVerdict, Finding } from './contracts.js';

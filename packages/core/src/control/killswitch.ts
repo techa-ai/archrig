@@ -1,4 +1,3 @@
-// OWNER: worker F (approvals, kill switch, stats).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -73,9 +72,7 @@ export function isKilled(root: string, agent?: string, config?: ArchRigConfig): 
     return data.agents[agent];
   }
 
-  // If no local kill and config has remote control, check remote
-  // Note: This is intentionally synchronous but could be made async in a future version
-  // For now, remote checking happens via a separate path in enforcement points
+  // Console kill state is checked by isKilledWithRemote, which the enforcement points call.
 
   return { killed: false };
 }

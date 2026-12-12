@@ -1,5 +1,4 @@
 // Red team datasets and engines tests.
-// OWNER: worker R (red team datasets).
 
 import { describe, it, expect } from 'vitest';
 import { loadDataset, DATASETS } from '../src/redteam/datasets.js';

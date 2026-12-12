@@ -1,4 +1,3 @@
-// OWNER: worker F.
 
 import { resume } from '../../control/killswitch.js';
 import { flag } from '../util.js';

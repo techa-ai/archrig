@@ -1,5 +1,4 @@
 // Tests for model-based detection (AR-DEF-04, AR-GOV-04).
-// OWNER: worker N.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { deepScan, setModelClientFactory } from '../src/runtime/model-detector.js';

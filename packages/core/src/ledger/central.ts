@@ -1,4 +1,3 @@
-// OWNER: worker L
 // Central audit ledger collector: many repos push their hash-chained ledger entries to one collector,
 // which verifies each source's chain and serves a combined, queryable view.
 

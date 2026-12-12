@@ -10,7 +10,7 @@ import { AuditLedger } from '../src/ledger/index.js';
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-describe.sequential('control plane', () => {
+describe('control plane', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...(publicKey.export({ format: 'jwk' }) as object), kid: 'k1', alg: 'RS256', use: 'sig' };
   let idp: Server; let issuer = '';

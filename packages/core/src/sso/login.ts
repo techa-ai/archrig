@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 // OAuth 2.0 Device Authorization Grant (RFC 8628) for CLI login.
 
 import { createHash } from 'crypto';

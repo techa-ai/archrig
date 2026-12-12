@@ -1,5 +1,4 @@
 // Red team datasets: load public attack datasets from Hugging Face.
-// OWNER: worker R (red team datasets).
 
 import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';

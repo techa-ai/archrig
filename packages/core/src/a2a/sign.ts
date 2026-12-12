@@ -1,4 +1,3 @@
-// OWNER: worker C (identity, keys, ledger anchoring, agent to agent signing).
 // Agent-to-agent message signing and verification (AR-DEF-08).
 
 import { sign as cryptoSign, verify as cryptoVerify, createHash, randomBytes } from 'crypto';

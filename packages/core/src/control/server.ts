@@ -1,4 +1,4 @@
-// OWNER: worker C. Control plane server endpoints for remote killswitch and approvals.
+// Control plane server endpoints for remote killswitch and approvals.
 
 import type { IncomingMessage, ServerResponse } from 'http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync } from 'fs';
@@ -145,7 +145,7 @@ export function createControlHandler(opts: ControlServerOptions): RouteHandler {
       const agentKills: Record<string, KillRecord> = {};
       if (state.agents) {
         for (const [agent, record] of Object.entries(state.agents)) {
-          // For now, include all agent kills. In a real system you'd filter by source.
+          // Agent names are global across teams, so every agent kill applies to every source.
           agentKills[agent] = record;
         }
       }
@@ -310,6 +310,17 @@ export function createControlHandler(opts: ControlServerOptions): RouteHandler {
         if (!body.source || !validateSourceId(body.source)) {
           sendJson(res, 400, { error: 'Invalid source' });
           return true;
+        }
+        // The id becomes part of a file name and a URL, so only plain ids are accepted.
+        if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(body.id)) {
+          sendJson(res, 400, { error: 'Invalid id' });
+          return true;
+        }
+        for (const k of ['agent', 'tool', 'argsHash', 'summary'] as const) {
+          if (typeof body[k] !== 'string' || body[k].length > 500) {
+            sendJson(res, 400, { error: `Invalid ${k}` });
+            return true;
+          }
         }
 
         const dir = approvalsDir(dataDir);

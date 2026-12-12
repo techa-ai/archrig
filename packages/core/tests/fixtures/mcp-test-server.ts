@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // Minimal fake MCP server for testing the proxy.
-// OWNER: worker E.
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';

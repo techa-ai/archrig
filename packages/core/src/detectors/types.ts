@@ -1,4 +1,4 @@
-// Pluggable detectors (AR-DEF-04). OWNER: lead (contract), worker P (cloud providers).
+// Pluggable detectors (AR-DEF-04).
 // A detector looks at one piece of untrusted text and says whether it is an attack or a leak.
 // Keys are never in config: each provider names the env var that holds its key.
 

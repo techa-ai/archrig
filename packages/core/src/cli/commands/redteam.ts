@@ -1,5 +1,4 @@
 // Red team CLI command.
-// OWNER: worker M (red team).
 
 import { findRepoRoot, findConfig } from '../util.js';
 import { join } from 'path';

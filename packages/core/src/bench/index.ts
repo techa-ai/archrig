@@ -1,4 +1,4 @@
-// Detection benchmark on public datasets. OWNER: lead.
+// Detection benchmark on public datasets.
 // Runs each detector on labelled public data and reports recall, false positive rate and latency.
 // Everything runs on this machine. Downloads are cached so reruns work offline.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';

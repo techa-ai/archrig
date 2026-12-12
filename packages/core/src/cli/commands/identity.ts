@@ -1,4 +1,3 @@
-// OWNER: worker C.
 import { issueToken, verifyToken, loadSigningKey } from '../../identity/tokens.js';
 import { AuditLedger } from '../../ledger/index.js';
 import { EVENTS } from '../../runtime/contracts.js';

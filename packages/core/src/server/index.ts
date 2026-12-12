@@ -1,4 +1,4 @@
-// OWNER: lead. Hosted control plane: registry, central ledger, dashboard and SSO in one server.
+// Hosted control plane: registry, central ledger, dashboard and SSO in one server.
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'http';
 import { createHash, randomBytes, timingSafeEqual, generateKeyPairSync, createPrivateKey, type KeyObject } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';

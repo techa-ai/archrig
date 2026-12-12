@@ -1,5 +1,4 @@
 // Red team tests.
-// OWNER: worker M (red team).
 
 import { describe, it, expect } from 'vitest';
 import { generateCorpus } from '../src/redteam/corpus.js';

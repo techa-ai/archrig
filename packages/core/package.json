@@ -1,7 +1,7 @@
 {
   "name": "archrig",
-  "version": "0.4.0",
-  "description": "Enterprise framework for agentic deployments",
+  "version": "0.4.1",
+  "description": "Open framework for governing AI agents: one policy for every AI, enforced, approved and audited",
   "type": "module",
   "bin": {
     "archrig": "./dist/cli/index.js"
@@ -30,9 +30,9 @@
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^20.10.6",
+    "@types/node": "^26.6.12",
     "typescript": "^5.3.3",
-    "vitest": "^1.1.0"
+    "vitest": "^5.1.2"
   },
   "optionalDependencies": {
     "@huggingface/transformers": "^4.3.2"
@@ -45,5 +45,16 @@
     "README.md",
     "LICENSE",
     "NOTICE"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/techa-ai/archrig.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/techa-ai/archrig/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

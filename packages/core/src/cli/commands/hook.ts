@@ -1,5 +1,4 @@
 import { join } from 'path';
-// OWNER: worker D
 import { loadConfig } from '../../policy/loader.js';
 import { findConfig } from '../util.js';
 import { mergeLayers } from '../../policy/merger.js';
@@ -10,7 +9,13 @@ export async function run(args: string[]): Promise<void> {
   const command = args[0];
 
   if (command === 'claude') {
-    await runClaudeHook();
+    // Fail closed: Claude Code runs the tool after most hook errors, but exit code 2 blocks it.
+    try {
+      await runClaudeHook();
+    } catch (err) {
+      console.error(`ArchRig blocked this action because the hook failed: ${(err as Error).message}`);
+      process.exit(2);
+    }
   } else {
     console.error(`Unknown hook: ${command}`);
     process.exit(1);

@@ -1,5 +1,4 @@
 // Registry CLI commands (serve, publish, pull, status).
-// OWNER: worker J.
 
 import { createServer } from 'http';
 import { randomBytes } from 'crypto';

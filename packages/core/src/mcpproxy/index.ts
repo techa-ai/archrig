@@ -1,5 +1,5 @@
 // MCP proxy: runtime gateway enforcing ArchRig policy for any MCP client.
-// OWNER: worker E. AR-DEF-11 supply chain validation, AR-GOV-04 PII, AR-DEF-05 tool firewall.
+// AR-DEF-11 supply chain validation, AR-GOV-04 PII, AR-DEF-05 tool firewall.
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';

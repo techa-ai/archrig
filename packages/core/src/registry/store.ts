@@ -1,5 +1,4 @@
 // Registry policy store (file-backed, versioned, signed policies).
-// OWNER: worker J.
 
 import { createHash, sign, verify, createPublicKey, KeyObject } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'fs';

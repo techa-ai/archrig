@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 // SSO authentication for hosted servers (creates Authenticate implementation).
 
 import type { IncomingMessage } from 'http';

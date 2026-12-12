@@ -1,5 +1,4 @@
 // Minimal glob matcher for tool names and paths. Supports *, **, ?
-// OWNER: worker A (runtime engine).
 
 /**
  * Match a glob pattern against a value.

@@ -1,5 +1,4 @@
 // Tests for MCP proxy runtime gateway.
-// OWNER: worker E.
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createProxy, type ProxyOptions, type ProxyDeps } from '../src/mcpproxy/index.js';

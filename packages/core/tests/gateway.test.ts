@@ -106,7 +106,7 @@ function makeRequest(port: number, path: string, body: any, headers: Record<stri
   });
 }
 
-describe.sequential('Gateway', () => {
+describe('Gateway', () => {
   let testRoot: string;
   let gatewayHandle: any;
 

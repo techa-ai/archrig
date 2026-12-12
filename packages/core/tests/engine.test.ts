@@ -1,4 +1,4 @@
-// Tests for runtime policy engine (worker A).
+// Tests for the runtime policy engine.
 
 import { describe, it, expect } from 'vitest';
 import { scanText, evaluateToolCall, detectInjection, markUntrusted } from '../src/runtime/engine.js';

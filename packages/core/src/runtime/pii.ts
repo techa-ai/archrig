@@ -1,5 +1,4 @@
 // PII detection and redaction (AR-GOV-04).
-// OWNER: worker A (runtime engine).
 
 import type { MergedConfig } from '../types.js';
 import type { Finding } from './contracts.js';

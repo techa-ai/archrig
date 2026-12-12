@@ -1,5 +1,4 @@
 // SSE streaming support for gateway (ArchRig v0.3).
-// OWNER: worker H (streaming).
 
 import { IncomingMessage } from 'http';
 import { MergedConfig } from '../types.js';

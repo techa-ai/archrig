@@ -243,9 +243,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
     }
 
     function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
+      return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function formatTimestamp(iso) {
@@ -323,8 +321,8 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
         html += '<td class="num right hide-sm">' + escapeHtml(shortTime(a.createdAt)) + '</td><td class="right">';
         const id = escapeHtml(a.id), src = escapeHtml(a.source || '');
         html += consoleMode
-          ? '<button class="btn btn-success" onclick="handleConsoleApprove(\\'' + src + '\\', \\'' + id + '\\')">Approve</button><button class="btn btn-danger" onclick="handleConsoleDeny(\\'' + src + '\\', \\'' + id + '\\')">Deny</button>'
-          : '<button class="btn btn-success" onclick="handleApprove(\\'' + id + '\\')">Approve</button><button class="btn btn-danger" onclick="handleDeny(\\'' + id + '\\')">Deny</button>';
+          ? '<button class="btn btn-success" data-act="console-approve" data-source="' + src + '" data-id="' + id + '">Approve</button><button class="btn btn-danger" data-act="console-deny" data-source="' + src + '" data-id="' + id + '">Deny</button>'
+          : '<button class="btn btn-success" data-act="approve" data-id="' + id + '">Approve</button><button class="btn btn-danger" data-act="deny" data-id="' + id + '">Deny</button>';
         html += '</td></tr>';
       });
       document.getElementById('approvals-container').innerHTML = html + '</tbody></table>';
@@ -337,8 +335,8 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
       const ids = Object.keys(agents).sort((x, y) => (agents[y].events || 0) - (agents[x].events || 0));
       document.getElementById('agents-count').textContent = ids.length ? String(ids.length) : '';
       document.getElementById('agents-actions').innerHTML = killState.all
-        ? '<button class="btn btn-success" onclick="handleResumeAll()">Resume all agents</button>'
-        : '<button class="btn btn-danger" onclick="handleKillAll()">Stop all agents</button>';
+        ? '<button class="btn btn-success" data-act="resume-all">Resume all agents</button>'
+        : '<button class="btn btn-danger" data-act="kill-all">Stop all agents</button>';
       if (ids.length === 0) {
         document.getElementById('agents-container').innerHTML = '<div class="empty-state">No agent activity yet</div>';
         return;
@@ -351,11 +349,11 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
         html += '<tr><td class="mono">' + escapeHtml(id) + '</td><td class="num right hide-sm">' + fmtNum(agents[id].events) + '</td>';
         html += killed ? '<td><span class="pill pill-bad">Stopped</span></td>' : '<td><span class="pill pill-ok">Active</span></td>';
         html += '<td class="right">' + (killed
-          ? '<button class="btn btn-success" onclick="handleResumeAgent(\\'' + escapeHtml(id) + '\\')">Resume</button>'
-          : '<button class="btn btn-danger" onclick="handleKillAgent(\\'' + escapeHtml(id) + '\\')">Stop</button>') + '</td></tr>';
+          ? '<button class="btn btn-success" data-act="resume-agent" data-agent="' + escapeHtml(id) + '">Resume</button>'
+          : '<button class="btn btn-danger" data-act="kill-agent" data-agent="' + escapeHtml(id) + '">Stop</button>') + '</td></tr>';
       });
       html += '</tbody></table>';
-      if (ids.length > LIMIT) html += '<div style="text-align:center;padding-top:8px"><button class="linkbtn" onclick="showAllAgents=!showAllAgents;refresh()">' + (showAllAgents ? 'Show fewer' : 'Show all ' + ids.length) + '</button></div>';
+      if (ids.length > LIMIT) html += '<div style="text-align:center;padding-top:8px"><button class="linkbtn" data-act="toggle-agents">' + (showAllAgents ? 'Show fewer' : 'Show all ' + ids.length) + '</button></div>';
       document.getElementById('agents-container').innerHTML = html;
     }
 
@@ -396,7 +394,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
 
     async function handleApprove(id) {
       try {
-        await apiFetch(\`/dashboard/api/approvals/\${id}/approve\`, {
+        await apiFetch(\`/dashboard/api/approvals/\${encodeURIComponent(id)}/approve\`, {
           method: 'POST',
           headers: { 'x-archrig-csrf': csrfToken }
         });
@@ -411,7 +409,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
       if (reason === null) return;
 
       try {
-        await apiFetch(\`/dashboard/api/approvals/\${id}/deny\`, {
+        await apiFetch(\`/dashboard/api/approvals/\${encodeURIComponent(id)}/deny\`, {
           method: 'POST',
           headers: {
             'x-archrig-csrf': csrfToken,
@@ -502,9 +500,22 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
     document.addEventListener('click', async (e) => {
       const b = e.target.closest && e.target.closest('button[data-act]');
       if (!b) return;
+      const act = b.getAttribute('data-act');
       const source = b.getAttribute('data-source');
+      const id = b.getAttribute('data-id');
+      const agent = b.getAttribute('data-agent');
+      // Every button goes through this one listener; values come from data attributes, never from inline script.
+      if (act === 'toggle-agents') { showAllAgents = !showAllAgents; return refresh(); }
+      if (act === 'console-approve') return handleConsoleApprove(source, id);
+      if (act === 'console-deny') return handleConsoleDeny(source, id);
+      if (act === 'approve') return handleApprove(id);
+      if (act === 'deny') return handleDeny(id);
+      if (act === 'kill-all') return handleKillAll();
+      if (act === 'resume-all') return handleResumeAll();
+      if (act === 'kill-agent') return handleKillAgent(agent);
+      if (act === 'resume-agent') return handleResumeAgent(agent);
       try {
-        if (b.getAttribute('data-act') === 'kill-team') {
+        if (act === 'kill-team') {
           const reason = prompt('Reason for stopping team ' + source + ':');
           if (!reason) return;
           await apiFetch('/api/control/kill', { method: 'POST', headers: { 'x-archrig-csrf': csrfToken, 'content-type': 'application/json' }, body: JSON.stringify({ scope: 'source', source, reason }) });
@@ -517,7 +528,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
 
     async function handleConsoleApprove(source, id) {
       try {
-        await apiFetch(\`/api/control/approvals/\${source}/\${id}/approve\`, {
+        await apiFetch(\`/api/control/approvals/\${encodeURIComponent(source)}/\${encodeURIComponent(id)}/approve\`, {
           method: 'POST',
           headers: { 'x-archrig-csrf': csrfToken }
         });
@@ -532,7 +543,7 @@ function buildHtmlPage(csrfToken: string, ssoLogin = false, demo = false): strin
       if (reason === null) return;
 
       try {
-        await apiFetch(\`/api/control/approvals/\${source}/\${id}/deny\`, {
+        await apiFetch(\`/api/control/approvals/\${encodeURIComponent(source)}/\${encodeURIComponent(id)}/deny\`, {
           method: 'POST',
           headers: {
             'x-archrig-csrf': csrfToken,

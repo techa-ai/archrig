@@ -8,7 +8,7 @@ import { isKilledWithRemote } from '../src/control/killswitch.js';
 import { requestApproval, findApprovedWithRemote } from '../src/approvals/queue.js';
 import type { ArchRigConfig } from '../src/types.js';
 
-describe.sequential('remote control plane', () => {
+describe('remote control plane', () => {
   let cp: Awaited<ReturnType<typeof startControlPlane>>;
   let base = '';
   const dataDir = mkdtempSync(join(tmpdir(), 'archrig-remote-'));
@@ -40,8 +40,7 @@ describe.sequential('remote control plane', () => {
     expect(r.status).toBe(401);
   });
 
-  it('viewer cannot kill agents', async () => {
-    // Note: In a real test we'd set up a viewer token properly
+  it('admin can kill all agents', async () => {
     const r = await fetch(`${base}/api/control/kill`, {
       method: 'POST',
       headers: {
@@ -425,6 +424,15 @@ describe.sequential('remote control plane', () => {
     expect(result.approval.status).toBe('denied');
     expect(result.approval.deniedBy).toBe('bootstrap-admin');
     expect(result.approval.reason).toBe('Too risky');
+  });
+
+  it('refuses mirrored approvals with unsafe ids or fields', async () => {
+    const post = (body: any) => fetch(`${base}/api/control/approvals`, { method: 'POST', headers: { authorization: 'Bearer ' + adminToken, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const ok = { source: 'team-x', id: 'abc123', agent: 'a', tool: 't', argsHash: 'h', summary: 's', minApprovers: 1, createdAt: new Date().toISOString() };
+    expect((await post({ ...ok, id: "x');alert(1);//" })).status).toBe(400);
+    expect((await post({ ...ok, id: '../../etc' })).status).toBe(400);
+    expect((await post({ ...ok, summary: 'x'.repeat(501) })).status).toBe(400);
+    expect((await post(ok)).status).toBe(200);
   });
 
   it('end-to-end: kill agent on console, hook denies', async () => {

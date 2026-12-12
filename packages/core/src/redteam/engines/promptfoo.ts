@@ -1,5 +1,4 @@
 // Promptfoo engine: run promptfoo red team tests against a live ArchRig gateway.
-// OWNER: worker R (red team engines).
 // Docs: https://promptfoo.dev/docs/providers/openai/
 
 import { spawn } from 'child_process';

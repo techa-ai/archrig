@@ -1,4 +1,4 @@
-// Tests for cloud detector providers (AR-DEF-04). OWNER: worker P.
+// Tests for cloud detector providers (AR-DEF-04).
 import { describe, it, expect, vi } from 'vitest';
 import { create as createLakera } from '../src/detectors/lakera.js';
 import { create as createAzure } from '../src/detectors/azure-prompt-shields.js';

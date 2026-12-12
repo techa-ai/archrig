@@ -1,5 +1,4 @@
 // Secrets detection for data loss prevention (AR-DEF-06).
-// OWNER: worker A (runtime engine).
 
 import type { MergedConfig } from '../types.js';
 import type { Finding } from './contracts.js';

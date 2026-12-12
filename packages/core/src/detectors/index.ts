@@ -1,4 +1,4 @@
-// Detector registry. OWNER: lead. Cloud provider files are owned by worker P:
+// Detector registry. Cloud providers live in
 // lakera.ts, azure-prompt-shields.ts, bedrock-guardrails.ts, model-armor.ts, presidio.ts.
 // Each exports: create(cfg: DetectorConfig, fetchImpl?: FetchLike): Detector
 import type { Detector, DetectorConfig, DetectorVerdict, FetchLike } from './types.js';

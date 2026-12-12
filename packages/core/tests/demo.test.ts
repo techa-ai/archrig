@@ -10,7 +10,7 @@ function events(dataDir: string, team: string) {
   return readFileSync(join(dataDir, 'demo-repos', team, '.archrig', 'ledger.jsonl'), 'utf-8').trim().split('\n').map((l) => JSON.parse(l));
 }
 
-describe.sequential('public demo console', () => {
+describe('public demo console', () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'archrig-demo-'));
   let cp: Awaited<ReturnType<typeof startControlPlane>>;
   let base = '';

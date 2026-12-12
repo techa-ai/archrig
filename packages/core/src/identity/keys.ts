@@ -1,4 +1,3 @@
-// OWNER: worker C (identity, keys, ledger anchoring, agent to agent signing).
 // Key generation and loading for agent identity and anchoring.
 
 import { randomBytes, generateKeyPairSync } from 'crypto';

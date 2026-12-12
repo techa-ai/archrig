@@ -1,4 +1,3 @@
-// OWNER: worker F (approvals, kill switch, stats).
 
 import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'fs';

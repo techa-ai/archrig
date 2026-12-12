@@ -1,4 +1,4 @@
-// Load and latency measurements for the evidence pack. OWNER: lead.
+// Load and latency measurements for the evidence pack.
 // A local fake model API stands in for OpenAI so the numbers show ArchRig's own overhead, not the model's.
 import { createServer } from 'http';
 import { spawn } from 'child_process';

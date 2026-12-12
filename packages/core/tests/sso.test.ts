@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'http';

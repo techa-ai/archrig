@@ -1,4 +1,4 @@
-// archrig bench: detection benchmark on public datasets. OWNER: lead.
+// archrig bench: detection benchmark on public datasets.
 import { writeFileSync } from 'fs';
 import { cpus, platform, arch, release } from 'os';
 import { runBench, type BenchDetector } from '../../bench/index.js';

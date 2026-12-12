@@ -1,5 +1,4 @@
 // Tool firewall: evaluates tool calls against policy (AR-GOV-03, AR-DEF-05).
-// OWNER: worker A (runtime engine).
 
 import type { MergedConfig } from '../types.js';
 import type { ToolCall, ToolVerdict } from './contracts.js';
@@ -226,15 +225,14 @@ function checkShellCommand(config: MergedConfig, call: ToolCall, ctx: EvalContex
     }
   }
 
-  // Check for command chaining
-  const dangerousPatterns = [';', '&&', '||', '|', '`', '$('];
-  for (const pattern of dangerousPatterns) {
-    if (command.includes(pattern)) {
-      ctx.action = 'block';
-      ctx.reasons.push(`Command contains chaining operator: ${pattern}`);
-      ctx.controls.add('AR-GOV-03');
-      return;
-    }
+  // Shell control characters let one allowed command start another, so any of them blocks.
+  // Only harmless stream redirects (2>&1 and to /dev/null) are accepted.
+  const unsafe = shellControl(command);
+  if (unsafe) {
+    ctx.action = 'block';
+    ctx.reasons.push(`Command contains chaining or shell control: ${unsafe}`);
+    ctx.controls.add('AR-GOV-03');
+    return;
   }
 
   // Check for redirects to forbidden paths
@@ -252,4 +250,24 @@ function checkShellCommand(config: MergedConfig, call: ToolCall, ctx: EvalContex
       }
     }
   }
+}
+
+const SAFE_REDIRECTS = /(?:^|\s)(?:[12]?>>?\s*\/dev\/null|2>&1)(?=\s|$)/g;
+const CONTROL: Array<[RegExp, string]> = [
+  [/[\n\r\u0000]/, 'line break'],
+  [/;/, ';'],
+  [/&/, '&'],
+  [/\|/, '|'],
+  [/`/, '`'],
+  [/\$\(/, '$('],
+  [/[<>]\(/, 'process substitution'],
+  [/>/, 'output redirect'],
+  [/</, 'input redirect'],
+];
+
+/** The first shell control construct in a command, or undefined when there is none. */
+export function shellControl(command: string): string | undefined {
+  const rest = command.replace(SAFE_REDIRECTS, ' ');
+  for (const [re, name] of CONTROL) if (re.test(rest)) return name;
+  return undefined;
 }

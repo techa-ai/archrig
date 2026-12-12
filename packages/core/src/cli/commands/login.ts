@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 
 import { loadConfig } from '../../policy/loader.js';
 import { deviceFlowLogin, loadSession, deleteSession } from '../../sso/login.js';

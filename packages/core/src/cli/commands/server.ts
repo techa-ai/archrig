@@ -1,4 +1,4 @@
-// OWNER: lead. `archrig server`: hosted control plane.
+// `archrig server`: hosted control plane.
 import { existsSync } from 'fs';
 import { join, resolve } from 'path';
 import { loadConfig } from '../../policy/loader.js';

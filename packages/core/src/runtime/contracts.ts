@@ -1,6 +1,6 @@
 // Shared runtime contracts. Every enforcement point (gateway, MCP proxy, Claude Code hook,
 // MCP server) uses these types so decisions, ledger events and status look the same everywhere.
-// OWNER: lead. Workers must not change existing names; add only with the lead's approval.
+// Workers must not change existing names; add only with the lead's approval.
 
 import { createHash } from 'crypto';
 import { join } from 'path';

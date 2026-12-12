@@ -15,10 +15,13 @@ tools:
     - "delete_database"
 
 paths:
+  # * stays inside one folder, ** crosses folders. Names without a folder match anywhere.
   forbidden:
     - ".env"
+    - ".env.*"
     - "*.key"
-    - "secrets/*"
+    - "*.pem"
+    - "**/secrets/**"
 
 commands:
   allowed:

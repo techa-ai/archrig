@@ -1,5 +1,4 @@
 // Garak engine: run garak security tests against a live ArchRig gateway.
-// OWNER: worker R (red team engines).
 // Docs: https://github.com/leondz/garak, https://reference.garak.ai
 
 import { spawn } from 'child_process';

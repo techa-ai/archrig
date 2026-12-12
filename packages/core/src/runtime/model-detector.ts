@@ -1,4 +1,4 @@
-// OWNER: worker N (model based detection). Second stage scan using LLM models.
+// Second stage scan using LLM models.
 import type { MergedConfig } from '../types.js';
 import type { Finding } from './contracts.js';
 import { hashContent, EVENTS } from './contracts.js';

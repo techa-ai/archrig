@@ -1,4 +1,3 @@
-// OWNER: worker C (identity, keys, ledger anchoring, agent to agent signing).
 // Ledger anchoring with ed25519 signatures to detect history rewriting (AR-WCH-01).
 
 import { sign as cryptoSign, verify as cryptoVerify } from 'crypto';

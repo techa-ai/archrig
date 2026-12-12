@@ -1,4 +1,4 @@
-// OWNER: lead. Shared CLI helpers.
+// Shared CLI helpers.
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 

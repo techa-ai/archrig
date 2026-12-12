@@ -1,5 +1,4 @@
 // Heuristic prompt injection detection (AR-DEF-04).
-// OWNER: worker A (runtime engine).
 // NOTE: This is heuristic detection. It catches common patterns but is not comprehensive.
 
 import type { Finding } from './contracts.js';

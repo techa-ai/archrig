@@ -288,5 +288,7 @@ describe('Dashboard', () => {
     expect(html).toContain('Pending approvals');
     expect(html).toContain('Agents');
     expect(html).toContain('Recent events');
+    // No inline event handlers: buttons carry data attributes and one listener handles them.
+    expect(html).not.toMatch(/onclick=/);
   });
 });

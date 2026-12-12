@@ -1,4 +1,4 @@
-// OWNER: worker C. Remote control plane client for killswitch and approvals.
+// Remote control plane client for killswitch and approvals.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

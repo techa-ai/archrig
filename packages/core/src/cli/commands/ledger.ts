@@ -1,4 +1,3 @@
-// OWNER: worker C (verify, anchor) + worker L (push, serve)
 import { AuditLedger } from '../../ledger/index.js';
 import { writeCheckpoint, verifyAgainstCheckpoints } from '../../ledger/anchor.js';
 import { pushLedger, createCentralLedgerHandler } from '../../ledger/central.js';

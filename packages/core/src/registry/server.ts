@@ -1,5 +1,4 @@
 // Registry HTTP server (GET /api/registry/:org[/:team]/latest|versions/:n, POST publish).
-// OWNER: worker J.
 
 import { IncomingMessage, ServerResponse } from 'http';
 import { KeyObject, createPublicKey } from 'crypto';

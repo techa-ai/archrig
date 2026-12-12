@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 // OpenID Connect discovery and ID token verification.
 
 import { createPublicKey, verify } from 'crypto';

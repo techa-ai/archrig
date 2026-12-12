@@ -1,4 +1,3 @@
-// OWNER: worker F (approvals, kill switch, stats).
 
 import { existsSync, readFileSync } from 'fs';
 import { ledgerPath, EVENTS } from '../runtime/contracts.js';

@@ -1,4 +1,3 @@
-// OWNER: worker K (SSO).
 // Workload identity: exchange external OIDC tokens for ar1 agent tokens.
 
 import type { ArchRigConfig } from '../types.js';

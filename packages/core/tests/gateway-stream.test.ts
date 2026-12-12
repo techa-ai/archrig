@@ -118,7 +118,7 @@ function makeStreamRequest(port: number, path: string, body: any, headers: Recor
   });
 }
 
-describe.sequential('Gateway Streaming', () => {
+describe('Gateway Streaming', () => {
   let testRoot: string;
   let gatewayHandle: any;
 
@@ -658,7 +658,7 @@ function mockDeps(overrides: Partial<GatewayDeps> | any = {}): GatewayDeps {
 }
 
 
-describe.sequential('Gateway Streaming: allowed Anthropic tool call', () => {
+describe('Gateway Streaming: allowed Anthropic tool call', () => {
   it('emits an allowed tool_use with its arguments', async () => {
     const root = mkdtempSync(join(tmpdir(), 'archrig-stream-allow-'));
     const up = createServer((_req, res) => {

@@ -1,4 +1,4 @@
-// OWNER: lead. Demo console activity: real ArchRig decisions on scripted agent actions for sample teams.
+// Demo console activity: real ArchRig decisions on scripted agent actions for sample teams.
 // Every entry is produced by the policy engine and the Claude Code hook logic, then pushed to the
 // console through the same central ledger API real teams use. Kill state and approvals are read
 // back from the console, so visitors who stop a team or approve a request see the agents obey.

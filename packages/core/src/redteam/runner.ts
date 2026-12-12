@@ -1,5 +1,4 @@
 // Red team runner: execute attacks against real enforcement points.
-// OWNER: worker M (red team), worker R (datasets, engines).
 
 import type { MergedConfig } from '../types.js';
 import type { AttackCase, ExpectedAction } from './corpus.js';

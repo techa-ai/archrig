@@ -1,4 +1,3 @@
-// OWNER: worker F.
 
 import { computeStats } from '../../stats/index.js';
 import { flag } from '../util.js';

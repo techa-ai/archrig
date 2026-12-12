@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// OWNER: lead. Command registry. Each command lives in ./commands/<name>.ts and exports run(args).
+// Command registry. Each command lives in ./commands/<name>.ts and exports run(args).
 
 const COMMANDS: Record<string, { load: () => Promise<{ run: (args: string[]) => Promise<void> }>; help: string }> = {
   build: { load: () => import('./commands/build.js'), help: 'build [config] [output]   Compile archrig.yaml for every AI' },
@@ -28,9 +28,14 @@ async function main() {
   const [command, ...args] = process.argv.slice(2);
   const entry = command ? COMMANDS[command] : undefined;
   if (!entry) {
-    console.log('ArchRig v0.4.0 - Enterprise framework for agentic deployments\n\nUsage:\n' +
-      Object.values(COMMANDS).map((c) => '  archrig ' + c.help).join('\n'));
+    console.log('ArchRig v0.4.1, open framework for governing AI agents\n\nUsage:\n' +
+      Object.values(COMMANDS).map((c) => '  archrig ' + c.help).join('\n') + '\n\nDocs: https://archrig.com/docs');
     if (command && command !== 'help' && command !== '--help') process.exit(1);
+    return;
+  }
+  // --help never runs the command; it prints the usage line and the docs link.
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log('Usage: archrig ' + entry.help + '\n\nDocs: https://archrig.com/docs');
     return;
   }
   try {

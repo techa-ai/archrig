@@ -1,4 +1,3 @@
-// OWNER: lead
 import { startMCPServer } from '../../mcp/server.js';
 import { findConfig } from '../util.js';
 
