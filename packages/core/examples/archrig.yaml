@@ -1,0 +1,100 @@
+# Example ArchRig configuration
+# Define once. Every AI follows.
+
+org:
+  name: "Example Corp"
+  id: "example-001"
+
+# Base policy at org level
+tools:
+  allow:
+    - "read_file"
+    - "write_file"
+    - "run_command"
+  deny:
+    - "delete_database"
+
+paths:
+  forbidden:
+    - ".env"
+    - "*.key"
+    - "secrets/*"
+
+commands:
+  allowed:
+    - "npm test"
+    - "npm run build"
+    - "git status"
+
+data:
+  pii:
+    rules:
+      - pattern: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+        action: block
+        description: "Social Security Number"
+      - pattern: "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b"
+        action: redact
+        description: "Email address"
+  secrets:
+    patterns:
+      - "password\\s*=\\s*[\"'].*[\"']"
+      - "api[_-]?key\\s*=\\s*[\"'].*[\"']"
+      - "secret\\s*=\\s*[\"'].*[\"']"
+
+approvals:
+  actions:
+    - payment
+    - delete
+    - deploy
+
+gates:
+  build:
+    checks:
+      - name: "lint"
+        command: "npm run lint"
+        required: true
+      - name: "type-check"
+        command: "npm run type-check"
+        required: true
+  test:
+    checks:
+      - name: "unit-tests"
+        command: "npm test"
+        required: true
+  release:
+    checks:
+      - name: "integration-tests"
+        command: "npm run test:integration"
+        required: true
+
+change:
+  eval:
+    command: "npm run eval"
+  canary:
+    percent: 5
+
+watch:
+  alerts:
+    cost_threshold: 100.0
+    error_rate: 0.05
+    false_claim_rate: 0.01
+
+defend:
+  untrusted_sources:
+    - "user_input"
+    - "external_api"
+  sandbox: true
+
+# Layer overrides (tighten only)
+layers:
+  department:
+    tools:
+      deny:
+        - "execute_shell"
+    paths:
+      forbidden:
+        - "config/production/*"
+  agent:
+    approvals:
+      actions:
+        - send

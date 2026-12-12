@@ -1,0 +1,611 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArchRig Configuration",
+  "description": "Enterprise governance for agentic deployments",
+  "type": "object",
+  "required": [
+    "org"
+  ],
+  "properties": {
+    "org": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "properties": {
+        "org": {
+          "$ref": "#/definitions/layer"
+        },
+        "department": {
+          "$ref": "#/definitions/layer"
+        },
+        "agent": {
+          "$ref": "#/definitions/layer"
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "properties": {
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "forbidden": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "pii": {
+          "type": "object",
+          "properties": {
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "pattern",
+                  "action"
+                ],
+                "properties": {
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "redact",
+                      "approve"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "builtins": {
+              "type": "boolean"
+            }
+          }
+        },
+        "secrets": {
+          "type": "object",
+          "properties": {
+            "patterns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "payment",
+              "delete",
+              "send",
+              "deploy"
+            ]
+          }
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_approvers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/definitions/gate"
+        },
+        "plan": {
+          "$ref": "#/definitions/gate"
+        },
+        "build": {
+          "$ref": "#/definitions/gate"
+        },
+        "test": {
+          "$ref": "#/definitions/gate"
+        },
+        "review": {
+          "$ref": "#/definitions/gate"
+        },
+        "release": {
+          "$ref": "#/definitions/gate"
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "properties": {
+        "eval": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            }
+          }
+        },
+        "canary": {
+          "type": "object",
+          "properties": {
+            "percent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        }
+      }
+    },
+    "watch": {
+      "type": "object",
+      "properties": {
+        "alerts": {
+          "type": "object",
+          "properties": {
+            "cost_threshold": {
+              "type": "number"
+            },
+            "error_rate": {
+              "type": "number"
+            },
+            "false_claim_rate": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "defend": {
+      "type": "object",
+      "properties": {
+        "untrusted_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sandbox": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "token_ttl_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "upstreams": {
+          "type": "object",
+          "properties": {
+            "openai": {
+              "type": "string"
+            },
+            "anthropic": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "required": [
+        "url",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000,
+          "default": 1500
+        },
+        "cache_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "default": 5
+        },
+        "on_unreachable": {
+          "type": "string",
+          "enum": [
+            "last-known",
+            "closed"
+          ],
+          "default": "last-known"
+        }
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "central": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        }
+      }
+    },
+    "sso": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": {
+          "type": "string"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        },
+        "approver_groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "agent_issuers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "issuer",
+              "audience",
+              "subject_pattern",
+              "agent"
+            ],
+            "properties": {
+              "issuer": {
+                "type": "string"
+              },
+              "audience": {
+                "type": "string"
+              },
+              "subject_pattern": {
+                "type": "string"
+              },
+              "agent": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "detection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "enum": [
+                "anthropic",
+                "openai-compatible"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "base_url": {
+              "type": "string"
+            },
+            "api_key_env": {
+              "type": "string"
+            },
+            "threshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "on_error": {
+              "enum": [
+                "open",
+                "closed"
+              ]
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 100
+            }
+          }
+        },
+        "providers": {
+          "type": "array",
+          "description": "Extra detectors run on untrusted text. Any flag blocks.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "patterns",
+                  "local-model",
+                  "lakera",
+                  "azure-prompt-shields",
+                  "bedrock-guardrails",
+                  "model-armor",
+                  "presidio"
+                ]
+              },
+              "threshold": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "on_error": {
+                "enum": [
+                  "open",
+                  "closed"
+                ]
+              },
+              "timeout_ms": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "model": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "api_key_env": {
+                "type": "string"
+              },
+              "guardrail_id": {
+                "type": "string"
+              },
+              "guardrail_version": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "template": {
+                "type": "string"
+              },
+              "entities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "redteam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_block_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "layer": {
+      "type": "object",
+      "properties": {
+        "tools": {
+          "type": "object",
+          "properties": {
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "deny": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "paths": {
+          "type": "object",
+          "properties": {
+            "forbidden": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "approvals": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "command"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
