@@ -148,7 +148,8 @@ async function processOpenAIChunk(
 ): Promise<{ output: string[]; holdbackBuffer: string; blocked: boolean }> {
   const output: string[] = [];
 
-  if (!data.choices) {
+  // No choices, or the final usage chunk (choices: []): pass it through unchanged.
+  if (!data.choices || data.choices.length === 0) {
     output.push(`data: ${JSON.stringify(data)}\n\n`);
     return { output, holdbackBuffer, blocked: false };
   }

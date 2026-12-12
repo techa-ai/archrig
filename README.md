@@ -7,6 +7,7 @@ ArchRig Core is open source under the Apache License 2.0. It runs on your own ma
 ## What it does
 - **One policy, every AI.** `archrig.yaml` compiles to instruction files for Claude Code, Codex (AGENTS.md), Gemini, GitHub Copilot and Cursor.
 - **Enforcement, not just instructions.** A Claude Code hook, an MCP proxy and a model gateway for OpenAI and Anthropic APIs block denied tools, forbidden paths and commands, redact personal data and secrets, and scan untrusted tool results for prompt injection.
+- **Every agent accounted for.** An AI agent register in `archrig.yaml` (owner, purpose, credentials by name, allowed tools, paths and models), task scoped tokens that narrow one job further, and per agent rate limits and token budgets at the gateway. `archrig agents verify` checks the register.
 - **People stay in charge.** Approvals that are used once, multi person approval, and a kill switch per agent, per team or for everyone.
 - **Proof.** A hash chained, signed audit ledger with external checkpoints, claim checks ("tests pass" is checked against evidence), red teaming built from your own policy, and benchmarks on public datasets.
 - **One console for many teams.** `archrig server` gives a signed policy registry (org and team layers can only tighten rules), a central ledger, a dashboard and OpenID Connect sign in.

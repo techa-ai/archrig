@@ -21,6 +21,8 @@ export interface ProxyOptions {
   command: string[];
   /** Agent identifier. */
   agent: string;
+  /** Task scope from the agent token (ISM-2157). */
+  task?: import('../identity/register.js').TaskScope;
   /** Repo root for config and state. */
   root: string;
   /** Merged ArchRig config. */
@@ -124,7 +126,8 @@ function filterTools(
   tools: ToolManifest[],
   config: MergedConfig,
   agent: string,
-  deps: ProxyDeps
+  deps: ProxyDeps,
+  task?: import('../identity/register.js').TaskScope
 ): ToolManifest[] {
   const filtered: ToolManifest[] = [];
 
@@ -139,7 +142,7 @@ function filterTools(
     }
 
     // Check policy (tool name only, no args at this stage)
-    const verdict = deps.evaluateToolCall(config, { agent, tool: tool.name, args: {} });
+    const verdict = deps.evaluateToolCall(config, { agent, tool: tool.name, args: {}, task });
     if (verdict.action === 'block') {
       console.error(`[archrig] Tool '${tool.name}' hidden by policy: ${verdict.reasons.join(', ')}`);
       continue;
@@ -206,7 +209,7 @@ export async function createProxy(opts: ProxyOptions, deps?: Partial<ProxyDeps>)
     ];
   } else {
     // Filter tools by policy and injection
-    exposedTools = filterTools(tools, opts.config, opts.agent, resolvedDeps);
+    exposedTools = filterTools(tools, opts.config, opts.agent, resolvedDeps, opts.task);
   }
 
   // Create upstream server (facing the AI agent)
@@ -256,7 +259,7 @@ export async function createProxy(opts: ProxyOptions, deps?: Partial<ProxyDeps>)
     }
 
     // Evaluate tool call (AR-GOV-04, AR-DEF-05)
-    const call: ToolCall = { agent: opts.agent, tool: toolName, args };
+    const call: ToolCall = { agent: opts.agent, tool: toolName, args, task: opts.task };
     const verdict = resolvedDeps.evaluateToolCall(opts.config, call);
 
     // Log decision

@@ -1,3 +1,4 @@
+import { resolveCaller } from '../../identity/resolve.js';
 // archrig mcp-proxy: runtime gateway for MCP clients.
 
 import { createProxy } from '../../mcpproxy/index.js';
@@ -78,6 +79,10 @@ export async function run(args: string[]): Promise<void> {
     throw new Error(`No archrig.yaml found in ${root}`);
   }
   const baseConfig = loadConfig(configPath, root);
+
+  // An agent token, when given, names the agent and its task scope. A bad token stops the proxy.
+  const caller = resolveCaller(root, resolvedAgent);
+  if (caller.error) throw new Error(caller.error);
   const config = mergeLayers(baseConfig);
   // Fail closed: never proxy with an incomplete policy.
   if (config._mergeErrors?.length) {
@@ -89,7 +94,8 @@ export async function run(args: string[]): Promise<void> {
   await createProxy({
     name,
     command,
-    agent: resolvedAgent,
+    agent: caller.agent,
+    task: caller.task,
     root,
     config,
     pin

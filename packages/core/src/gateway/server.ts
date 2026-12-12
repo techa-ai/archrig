@@ -7,6 +7,9 @@ import { EVENTS, hashContent, ledgerPath } from '../runtime/contracts.js';
 import type { scanText, evaluateToolCall } from '../runtime/engine.js';
 import type { deepScan } from '../runtime/model-detector.js';
 import type { verifyToken, loadSigningKey } from '../identity/tokens.js';
+import { GatewayLimiter, capOutputTokens, totalTokens, StreamUsage } from './limits.js';
+import { checkAgent, limitsFor, type TaskScope } from '../identity/register.js';
+import { join } from 'path';
 import type { isKilled } from '../control/killswitch.js';
 import type { findApproved, requestApproval } from '../approvals/queue.js';
 import { processStreamingResponse, scanToolResult } from './stream.js';
@@ -44,6 +47,7 @@ export async function startGateway(opts: GatewayOptions, deps?: GatewayDeps): Pr
 
   const ledger = new AuditLedger(ledgerPath(opts.root, opts.config.ledger?.path));
   const signingKey = opts.config.identity?.required ? realDeps.loadSigningKey(opts.root) : Buffer.alloc(0);
+  const limiter = new GatewayLimiter(join(opts.root, '.archrig', 'gateway-usage.json'));
 
   let server: Server | null = null;
 
@@ -61,7 +65,7 @@ export async function startGateway(opts: GatewayOptions, deps?: GatewayDeps): Pr
     }
 
     if (req.method === 'POST' && (req.url === OPENAI_ROUTE || req.url === ANTHROPIC_ROUTE)) {
-      handleProxyRequest(req, res, opts, realDeps, ledger, signingKey).catch((err) => {
+      handleProxyRequest(req, res, opts, realDeps, ledger, signingKey, limiter).catch((err) => {
         console.error('Gateway error:', err);
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -101,7 +105,8 @@ async function handleProxyRequest(
   opts: GatewayOptions,
   deps: GatewayDeps,
   ledger: AuditLedger,
-  signingKey: Buffer
+  signingKey: Buffer,
+  limiter: GatewayLimiter
 ): Promise<void> {
   const startTime = Date.now();
   const isOpenAI = req.url === OPENAI_ROUTE;
@@ -130,6 +135,7 @@ async function handleProxyRequest(
 
   // Verify agent identity
   let agent = 'unknown';
+  let task: TaskScope | undefined;
   if (opts.config.identity?.required) {
     const token = req.headers['x-archrig-agent-token'] as string;
     if (!token) {
@@ -148,6 +154,7 @@ async function handleProxyRequest(
     }
 
     agent = result.claims!.agent;
+    task = result.claims!.task;
   } else {
     agent = (req.headers['x-archrig-agent'] as string) || 'unknown';
   }
@@ -166,6 +173,37 @@ async function handleProxyRequest(
     return;
   }
 
+
+  // AI agent register (ISM-2134): unregistered or expired agents are refused.
+  const reg = checkAgent(opts.config, agent);
+  const refuse = (status: number, type: string, message: string, extra: Record<string, string> = {}) => {
+    ledger.append(EVENTS.gatewayRequest, { agent, status: type, reason: message, model: body.model, timestamp: new Date().toISOString() });
+    res.writeHead(status, { 'Content-Type': 'application/json', ...extra });
+    res.end(JSON.stringify({ error: { type, message } }));
+  };
+  if (!reg.ok) return refuse(403, 'archrig_unregistered_agent', reg.reason!);
+  if (reg.entry?.models && !reg.entry.models.includes(String(body.model))) {
+    return refuse(403, 'archrig_model_not_allowed', `Model ${body.model} is not in the register entry for ${reg.entry.id}`);
+  }
+
+  // Rate and resource limits (ISM-2090, ISM-2091).
+  const limits = limitsFor(opts.config, reg.entry);
+  const gate = limiter.begin(agent, limits);
+  if (!gate.ok) return refuse(gate.status!, 'rate_limit_error', gate.reason!, { 'Retry-After': String(gate.retryAfterSeconds ?? 1) });
+  capOutputTokens(body, isOpenAI, limits.max_output_tokens);
+  if (isOpenAI && body.stream === true && limits.tokens_per_day !== undefined) {
+    body.stream_options = { ...(body.stream_options ?? {}), include_usage: true };
+  }
+  let tokensUsed = 0;
+  let finished = false;
+  const done = () => { if (!finished) { finished = true; limiter.finish(agent, tokensUsed); } };
+  res.on('close', done);
+
+  // Tool calls in this request are judged with the token's task scope.
+  if (task) {
+    const base = deps;
+    deps = { ...deps, evaluateToolCall: (c, call) => base.evaluateToolCall(c, { ...call, task }) };
+  }
 
   // Scan input messages
   const messages = body.messages || [];
@@ -215,7 +253,8 @@ async function handleProxyRequest(
       opts,
       deps,
       ledger,
-      startTime
+      startTime,
+      (n) => { tokensUsed = n; }
     );
     return;
   }
@@ -249,6 +288,7 @@ async function handleProxyRequest(
   }
 
   const processedResp = await processResponse(responseBody, agent, opts, deps, isOpenAI);
+  tokensUsed = totalTokens(responseBody?.usage);
 
   // Log to ledger
   const latency = Date.now() - startTime;
@@ -559,9 +599,11 @@ async function handleStreamingRequest(
   opts: GatewayOptions,
   deps: GatewayDeps,
   ledger: AuditLedger,
-  startTime: number
+  startTime: number,
+  onUsage: (tokens: number) => void = () => {}
 ): Promise<void> {
   const url = new URL(path, upstream);
+  const usage = new StreamUsage();
   const forwardHeaders: Record<string, string> = {};
 
   if (headers['authorization']) {
@@ -599,12 +641,14 @@ async function handleStreamingRequest(
         opts.root,
         { scanText: deps.scanText, evaluateToolCall: deps.evaluateToolCall, deepScan: deps.deepScan },
         (chunk: string) => {
+          usage.feed(chunk);
           res.write(chunk);
         },
         deps.findApproved,
         deps.requestApproval
       );
 
+      onUsage(usage.total());
       res.end();
 
       // Log to ledger
@@ -619,7 +663,8 @@ async function handleStreamingRequest(
         redactions: stats.textRedactions,
         toolCallsDropped: stats.toolCallsDropped,
         toolCallsHeld: stats.toolCallsHeld,
-        secretsBlocked: stats.secretsBlocked
+        secretsBlocked: stats.secretsBlocked,
+        tokens: usage.total()
       });
     } catch (err) {
       console.error('Streaming processing error:', err);

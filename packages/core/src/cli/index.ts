@@ -10,6 +10,7 @@ const COMMANDS: Record<string, { load: () => Promise<{ run: (args: string[]) => 
   gateway: { load: () => import('./commands/gateway.js'), help: 'gateway [--port 8787]     Run the policy gateway for model APIs' },
   hook: { load: () => import('./commands/hook.js'), help: 'hook claude               Claude Code PreToolUse hook (reads stdin)' },
   managed: { load: () => import('./commands/managed.js'), help: 'managed claude|verify     Generate or verify managed settings' },
+  agents: { load: () => import('./commands/agents.js'), help: 'agents list|verify        AI agent register: owners, purpose, permissions' },
   identity: { load: () => import('./commands/identity.js'), help: 'identity issue|verify     Short-lived agent tokens' },
   keys: { load: () => import('./commands/keys.js'), help: 'keys generate             Create signing keys in .archrig/keys' },
   a2a: { load: () => import('./commands/a2a.js'), help: 'a2a sign|verify           Sign and verify agent to agent messages' },

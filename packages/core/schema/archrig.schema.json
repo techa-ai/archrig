@@ -252,6 +252,9 @@
         },
         "required": {
           "type": "boolean"
+        },
+        "registered_only": {
+          "type": "boolean"
         }
       }
     },
@@ -271,6 +274,28 @@
             },
             "anthropic": {
               "type": "string"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests_per_minute": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "tokens_per_day": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_concurrent": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         }
@@ -532,6 +557,98 @@
       "properties": {
         "port": {
           "type": "integer"
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "description": "AI agent register (ISM-2134, ISM-2135)",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "purpose"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "identities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "credentials": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "requests_per_minute": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "tokens_per_day": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_output_tokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_concurrent": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "reviewed": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "expires": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
         }
       }
     }

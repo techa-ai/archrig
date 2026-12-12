@@ -2,6 +2,7 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { loadSigningKey as loadKey } from './keys.js';
+import type { TaskScope } from './register.js';
 
 export interface AgentClaims {
   agent: string;
@@ -11,6 +12,8 @@ export interface AgentClaims {
   exp: number;
   /** Unique token id. */
   jti: string;
+  /** Task scoped authorisation (ISM-2157): the task this token is for and its narrower permissions. */
+  task?: TaskScope;
 }
 
 /** Load the HMAC signing key from ARCHRIG_SIGNING_KEY (hex) or .archrig/keys/signing.key (created 0600). */
@@ -34,7 +37,7 @@ function base64urlDecode(str: string): Buffer {
 }
 
 /** Issue a short-lived agent token. ttlMinutes is capped at 60 (AR-DEF-02). */
-export function issueToken(key: Buffer, opts: { agent: string; scopes?: string[]; ttlMinutes?: number }): string {
+export function issueToken(key: Buffer, opts: { agent: string; scopes?: string[]; ttlMinutes?: number; task?: TaskScope }): string {
   const ttl = Math.min(opts.ttlMinutes || 60, 60); // Cap at 60 minutes
   const now = Math.floor(Date.now() / 1000);
 
@@ -43,7 +46,8 @@ export function issueToken(key: Buffer, opts: { agent: string; scopes?: string[]
     scopes: opts.scopes || [],
     iat: now,
     exp: now + ttl * 60,
-    jti: randomBytes(16).toString('hex')
+    jti: randomBytes(16).toString('hex'),
+    ...(opts.task ? { task: opts.task } : {})
   };
 
   const claimsJson = JSON.stringify(claims);

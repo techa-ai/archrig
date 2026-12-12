@@ -1,5 +1,5 @@
 import { resolve as resolvePath } from 'path';
-import { existsSync } from 'fs';
+import { existsSync, statSync } from 'fs';
 import { readFileSync } from 'fs';
 import * as yaml from 'js-yaml';
 import Ajv from 'ajv';
@@ -11,7 +11,15 @@ import { loadCachedPolicies } from '../registry/client.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+/** Load and validate archrig.yaml. configPath may be the file or the folder that holds it. */
 export function loadConfig(configPath: string, root?: string): MergedConfig {
+  if (statSync(configPath).isDirectory()) {
+    const dir = configPath;
+    const name = ['archrig.yaml', 'archrig.yml', '.archrig.yaml'].find((n) => existsSync(join(dir, n)));
+    if (!name) throw new Error(`No archrig.yaml found in ${dir}`);
+    root = root ?? dir;
+    configPath = join(dir, name);
+  }
   const content = readFileSync(configPath, 'utf-8');
   const config = yaml.load(content) as ArchRigConfig;
 

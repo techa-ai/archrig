@@ -4,6 +4,7 @@ import { ToolCall, ToolVerdict, EVENTS, hashContent } from '../runtime/contracts
 import { evaluateToolCall } from '../runtime/engine.js';
 import { isKilled } from '../control/killswitch.js';
 import { AuditLedger } from '../ledger/index.js';
+import { resolveCaller } from '../identity/resolve.js';
 
 export interface ClaudeHookInput {
   session_id: string;
@@ -72,7 +73,14 @@ export function decideClaudeHook(
     AuditLedger
   }
 ): ClaudeHookOutput {
-  const agent = `claude-code:${input.session_id}`;
+  // ARCHRIG_AGENT_TOKEN, when set, names the agent and its task scope (ISM-2133, ISM-2157).
+  const caller = resolveCaller(root, `claude-code:${input.session_id}`);
+  const agent = caller.agent;
+  if (caller.error) {
+    new deps.AuditLedger(config.ledger?.path ? `${root}/${config.ledger.path}` : `${root}/.archrig/ledger.jsonl`)
+      .append(EVENTS.tokenRejected, { agent, tool: input.tool_name, reason: caller.error });
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `ArchRig ${caller.error}` } };
+  }
 
   // 1. Check kill switch (AR-WCH-07)
   const killState = deps.isKilled(root, agent);
@@ -97,7 +105,7 @@ export function decideClaudeHook(
 
   // 2. Map tool name and evaluate against policy
   const { tool, args } = mapToolName(input.tool_name, input.tool_input);
-  const call: ToolCall = { agent, tool, args };
+  const call: ToolCall = { agent, tool, args, task: caller.task };
 
   const verdict: ToolVerdict = deps.evaluateToolCall(config, call);
 

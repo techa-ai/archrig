@@ -55,7 +55,7 @@ export async function run(args: string[]): Promise<void> {
     }
 
     // Load config to check if SSO is required
-    const config = loadConfig(root);
+    const config = loadConfig(root, root);
     const ssoRequired = config.sso?.required || false;
 
     let approver: string;
@@ -148,7 +148,7 @@ export async function run(args: string[]): Promise<void> {
     }
 
     // Load config to check if SSO is required
-    const config = loadConfig(root);
+    const config = loadConfig(root, root);
     const ssoRequired = config.sso?.required || false;
 
     let approver: string;

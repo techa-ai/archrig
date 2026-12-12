@@ -59,11 +59,12 @@ describe('Ledger anchoring', () => {
 
     await writeCheckpoint(TEST_ROOT, { org: 'test-org', ledgerPath: TEST_LEDGER });
 
-    // Rebuild the ledger from scratch
+    // Rebuild the ledger from scratch with one entry changed. An identical rebuild written in
+    // the same millisecond is byte for byte the same ledger, so only a changed entry is an attack.
     rmSync(TEST_LEDGER);
     const newLedger = new AuditLedger(TEST_LEDGER);
     newLedger.append('event1', { data: 'one' });
-    newLedger.append('event2', { data: 'two' });
+    newLedger.append('event2', { data: 'altered' });
 
     const result = verifyAgainstCheckpoints(TEST_ROOT, { ledgerPath: TEST_LEDGER });
     expect(result.valid).toBe(false);

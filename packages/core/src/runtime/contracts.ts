@@ -43,6 +43,8 @@ export interface ToolCall {
   agent: string;
   tool: string;
   args: Record<string, unknown>;
+  /** Task scope from the agent token (ISM-2157). Narrows the call further when present. */
+  task?: import('../identity/register.js').TaskScope;
 }
 
 export interface ToolVerdict {
@@ -57,6 +59,7 @@ export interface ToolVerdict {
 /** Ledger event names. Data must be metadata only: ids, decisions, controls, hashes. */
 export const EVENTS = {
   gatewayRequest: 'gateway_request',
+  registerVerified: 'register_verified',
   textDecision: 'text_decision',
   toolDecision: 'tool_decision',
   hookDecision: 'hook_decision',

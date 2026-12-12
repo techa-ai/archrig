@@ -47,10 +47,16 @@ export interface ArchRigConfig {
     token_ttl_minutes?: number;
     /** When true, the gateway and MCP proxy reject calls without a valid agent token. */
     required?: boolean;
+    /** When true, agents with no entry in the AI agent register (agents:) are refused everywhere. */
+    registered_only?: boolean;
   };
   /** Runtime gateway between agents and model APIs. */
+  /** AI agent register (ISM-2134, ISM-2135): owner, purpose, credentials and permissions per agent. */
+  agents?: import('./identity/register.js').AgentEntry[];
   gateway?: {
     port?: number;
+    /** Rate and resource limits per agent (ISM-2090, ISM-2091). Register entries can only tighten them. */
+    limits?: import('./identity/register.js').AgentLimits;
     upstreams?: {
       openai?: string;
       anthropic?: string;

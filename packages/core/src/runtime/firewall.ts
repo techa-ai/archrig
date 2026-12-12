@@ -6,6 +6,7 @@ import { matchGlob } from './glob.js';
 import { scanSecrets } from './secrets.js';
 import { parseShell, matchCommandPrefix } from './shell.js';
 import { canonicalizePath, escapesRoot } from './paths.js';
+import { checkAgent, scopeReasons } from '../identity/register.js';
 
 interface EvalContext {
   reasons: string[];
@@ -36,7 +37,7 @@ const TOOL_ALIASES: Record<string, string[]> = {
   bash: ['run_command', 'shell'],
 };
 
-function toolNames(tool: string): string[] {
+export function toolNames(tool: string): string[] {
   const parts = tool.split('__');
   const names = parts.length >= 3 && parts[0] === 'mcp' ? [tool, parts.slice(2).join('__')] : [tool];
   return [...names, ...(TOOL_ALIASES[tool] ?? [])];
@@ -148,6 +149,16 @@ export function evaluateToolCall(config: MergedConfig, call: ToolCall): ToolVerd
         ctx.controls.add('AR-DEF-06');
       }
     }
+  }
+
+  // AI agent register and task scope (ISM-2134, ISM-2157): the call must also be inside the
+  // agent's register entry and the task in its token. Both can only narrow, never widen.
+  const reg = checkAgent(config, call.agent);
+  const scoped = reg.ok ? scopeReasons(reg.entry, call.task, call.tool, call.args) : [reg.reason!];
+  if (scoped.length > 0) {
+    ctx.action = 'block';
+    ctx.reasons.push(...scoped);
+    ctx.controls.add('AR-DEF-01');
   }
 
   return {
