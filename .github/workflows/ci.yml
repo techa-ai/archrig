@@ -19,7 +19,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Install SoftHSM and OpenSC for the PKCS#11 signer test
+        run: sudo apt-get update -q && sudo apt-get install -y -q softhsm2 opensc
       - run: npm ci
       - run: npm run build
       - run: npm test
+        env:
+          ARCHRIG_REQUIRE_SOFTHSM: '1'
       - run: npm audit --omit=dev --audit-level=high

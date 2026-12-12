@@ -106,15 +106,30 @@ console.log(result.algorithm, result.keyId);
 
 ## PKCS#11 Hardware Security Modules
 
-The pkcs11.ts module is a stub placeholder for future HSM integration. It is not implemented and will throw an error if used.
+`Pkcs11Signer` signs inside an on premises HSM (Thales Luna, Utimaco, Entrust nShield, AWS CloudHSM, YubiHSM 2, SoftHSM). It drives OpenSC `pkcs11-tool`, so ArchRig needs no native module and works with any vendor PKCS#11 library.
+
+- The private key never leaves the HSM. ArchRig hashes the data (SHA-384 for P-384, SHA-256 for P-256) and the HSM signs the digest with `CKM_ECDSA`, which every HSM supports.
+- The PIN is read from `ARCHRIG_PKCS11_PIN` (or the variable named by `--pkcs11-pin-env`) and passed as `env:NAME`, so it is never on the command line, in a file or in the ledger.
+- Before a signature is returned it is checked against the HSM public key, so a wrong key, mechanism or format never reaches a checkpoint. A key on the wrong curve is refused.
+
+```bash
+export ARCHRIG_PKCS11_PIN=...   # from your secret store, never a file
+archrig ledger pubkey --signer pkcs11 --pkcs11-module /opt/vendor/lib/libpkcs11.so \
+  --pkcs11-token "Ledger" --pkcs11-key archrig-ledger > ledger-hsm.pub.pem
+archrig ledger anchor --to /mnt/worm --signer pkcs11 --pkcs11-module /opt/vendor/lib/libpkcs11.so \
+  --pkcs11-token "Ledger" --pkcs11-key archrig-ledger
+archrig ledger verify --trusted-keys ledger-hsm.pub.pem
+```
+
+Options: `--pkcs11-slot n` or `--pkcs11-token label`, `--pkcs11-key label` or `--pkcs11-key-id hex`, `--pkcs11-curve p384|p256` (default p384), `--pkcs11-tool path`. Tests run against a real SoftHSM token in CI (`tests/crypto-pkcs11.test.ts`).
 
 ## Migration Path
 
 Existing deployments use ed25519 and require no changes. To migrate to ASD approved algorithms:
 
-1. Generate new ECDSA P-384 keys or provision an AWS KMS key
+1. Generate new ECDSA P-384 keys, provision an AWS KMS key, or create a P-384 key in your HSM
 2. Add the new public key to trusted keys (distribute it to verifiers)
-3. Configure ArchRig to use the new signer with --signer p384 or --signer kms
+3. Configure ArchRig to use the new signer with --signer p384, --signer kms or --signer pkcs11
 4. Write a new checkpoint with the new algorithm
 5. Verification automatically detects and validates both old (ed25519) and new (ECDSA) signatures using the trusted keys set
 

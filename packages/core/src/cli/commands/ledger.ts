@@ -13,6 +13,7 @@ import { Signer } from '../../crypto/signer.js';
 import { LocalEd25519Signer } from '../../crypto/local-ed25519.js';
 import { LocalEcdsaSigner } from '../../crypto/local-ecdsa.js';
 import { AwsKmsSigner } from '../../crypto/aws-kms.js';
+import { Pkcs11Signer } from '../../crypto/pkcs11.js';
 
 const CHECKPOINTS = 'archrig-checkpoints.jsonl';
 
@@ -24,6 +25,45 @@ function anchorFile(explicit: string | undefined): string | undefined {
   }
   if (!p) return undefined;
   return existsSync(p) && statSync(p).isDirectory() ? join(p, CHECKPOINTS) : p.endsWith('.jsonl') ? p : join(p, CHECKPOINTS);
+}
+
+/** Build the signer named by --signer. pkcs11 drives an on premises HSM through OpenSC pkcs11-tool. */
+function buildSigner(root: string, params: Map<string, string>): Signer {
+  const signerType = params.get('signer') || 'ed25519';
+  switch (signerType) {
+    case 'ed25519':
+      return new LocalEd25519Signer(root);
+    case 'p256':
+      return new LocalEcdsaSigner(root, 'prime256v1');
+    case 'p384':
+      return new LocalEcdsaSigner(root, 'secp384r1');
+    case 'kms': {
+      const kmsKey = params.get('kms-key');
+      const kmsRegion = params.get('kms-region') || process.env.AWS_REGION;
+      if (!kmsKey) throw new Error('--kms-key required when using --signer kms');
+      if (!kmsRegion) throw new Error('--kms-region or AWS_REGION required when using --signer kms');
+      return new AwsKmsSigner({ region: kmsRegion, keyId: kmsKey });
+    }
+    case 'pkcs11': {
+      const libraryPath = params.get('pkcs11-module') || process.env.ARCHRIG_PKCS11_MODULE || '';
+      if (!libraryPath) throw new Error('--pkcs11-module (or ARCHRIG_PKCS11_MODULE) required when using --signer pkcs11');
+      const slot = params.get('pkcs11-slot');
+      const token = params.get('pkcs11-token');
+      const curve = params.get('pkcs11-curve') || 'p384';
+      if (curve !== 'p384' && curve !== 'p256') throw new Error('--pkcs11-curve must be p384 or p256');
+      return new Pkcs11Signer({
+        libraryPath,
+        slot: slot !== undefined && slot !== '' ? Number(slot) : token,
+        keyLabel: params.get('pkcs11-key') || undefined,
+        keyId: params.get('pkcs11-key-id') || undefined,
+        algorithm: curve === 'p256' ? 'ecdsa-p256-sha256' : 'ecdsa-p384-sha384',
+        pinEnv: params.get('pkcs11-pin-env') || undefined,
+        tool: params.get('pkcs11-tool') || process.env.ARCHRIG_PKCS11_TOOL || undefined,
+      });
+    }
+    default:
+      throw new Error(`unknown signer type ${signerType}. Use ed25519, p256, p384, kms or pkcs11.`);
+  }
 }
 
 function parseArgs(args: string[]): Map<string, string> {
@@ -102,9 +142,6 @@ export async function run(args: string[]): Promise<void> {
   } else if (subcommand === 'anchor') {
     const params = parseArgs(args.slice(1));
     const to = params.get('to');
-    const signerType = params.get('signer') || 'ed25519';
-    const kmsKey = params.get('kms-key');
-    const kmsRegion = params.get('kms-region') || process.env.AWS_REGION;
     const tsaUrl = params.get('tsa');
     const tsaCertPath = params.get('tsa-cert');
 
@@ -113,33 +150,7 @@ export async function run(args: string[]): Promise<void> {
       const org = config.org.name;
       const dest = to || config.ledger?.anchors?.[0];
 
-      // Build signer
-      let signer: Signer;
-      switch (signerType) {
-        case 'ed25519':
-          signer = new LocalEd25519Signer(root);
-          break;
-        case 'p256':
-          signer = new LocalEcdsaSigner(root, 'prime256v1');
-          break;
-        case 'p384':
-          signer = new LocalEcdsaSigner(root, 'secp384r1');
-          break;
-        case 'kms':
-          if (!kmsKey) {
-            console.error('Error: --kms-key required when using --signer kms');
-            process.exit(1);
-          }
-          if (!kmsRegion) {
-            console.error('Error: --kms-region or AWS_REGION required when using --signer kms');
-            process.exit(1);
-          }
-          signer = new AwsKmsSigner({ region: kmsRegion, keyId: kmsKey });
-          break;
-        default:
-          console.error(`Error: unknown signer type ${signerType}. Use ed25519, p256, p384, or kms.`);
-          process.exit(1);
-      }
+      const signer = buildSigner(root, params);
 
       await writeCheckpoint(root, { to: dest, org, signer, tsaUrl, tsaCertPath });
       console.log(`Checkpoint written${dest ? ` to ${dest}/${CHECKPOINTS}` : ' to .archrig/anchors'}.`);
@@ -153,37 +164,9 @@ export async function run(args: string[]): Promise<void> {
     }
   } else if (subcommand === 'pubkey') {
     const params = parseArgs(args.slice(1));
-    const signerType = params.get('signer') || 'ed25519';
-    const kmsKey = params.get('kms-key');
-    const kmsRegion = params.get('kms-region') || process.env.AWS_REGION;
 
     try {
-      let signer: Signer;
-      switch (signerType) {
-        case 'ed25519':
-          signer = new LocalEd25519Signer(root);
-          break;
-        case 'p256':
-          signer = new LocalEcdsaSigner(root, 'prime256v1');
-          break;
-        case 'p384':
-          signer = new LocalEcdsaSigner(root, 'secp384r1');
-          break;
-        case 'kms':
-          if (!kmsKey) {
-            console.error('Error: --kms-key required when using --signer kms');
-            process.exit(1);
-          }
-          if (!kmsRegion) {
-            console.error('Error: --kms-region or AWS_REGION required when using --signer kms');
-            process.exit(1);
-          }
-          signer = new AwsKmsSigner({ region: kmsRegion, keyId: kmsKey });
-          break;
-        default:
-          console.error(`Error: unknown signer type ${signerType}. Use ed25519, p256, p384, or kms.`);
-          process.exit(1);
-      }
+      const signer = buildSigner(root, params);
 
       const publicKeyPem = await signer.publicKeyPem();
       console.log(publicKeyPem);
@@ -283,7 +266,7 @@ export async function run(args: string[]): Promise<void> {
     console.error('      - --trusted-keys <file> (concatenated PEM public keys)');
     console.error('      - ARCHRIG_TRUSTED_KEYS_FILE environment variable');
     console.error('');
-    console.error('  anchor [--to dir] [--signer ed25519|p256|p384|kms]');
+    console.error('  anchor [--to dir] [--signer ed25519|p256|p384|kms|pkcs11]');
     console.error('         [--kms-key arn] [--kms-region region]');
     console.error('         [--tsa url] [--tsa-cert file]');
     console.error('    Write a signed checkpoint. Signers:');
@@ -291,6 +274,8 @@ export async function run(args: string[]): Promise<void> {
     console.error('      p256: ECDSA P-256 (ISM approved)');
     console.error('      p384: ECDSA P-384 (ISM approved, recommended)');
     console.error('      kms: AWS KMS P-384 (requires --kms-key and --kms-region/AWS_REGION)');
+    console.error('      pkcs11: on premises HSM via OpenSC pkcs11-tool (--pkcs11-module lib --pkcs11-key label');
+    console.error('              [--pkcs11-slot n | --pkcs11-token label] [--pkcs11-curve p384|p256]; PIN in ARCHRIG_PKCS11_PIN)');
     console.error('    TSA: optional RFC 3161 timestamp (requires --tsa and optionally --tsa-cert)');
     console.error('');
     console.error('  pubkey [--signer ed25519|p256|p384|kms] [--kms-key arn] [--kms-region region]');

@@ -49,7 +49,7 @@ ArchRig sends no telemetry and needs no internet access at run time. Model traff
 | Agent policy | Enforces tools, paths, commands, approvals, kill switch | Writes the policy and decides what is high impact | |
 | Agent identity | Scoped short lived agent tokens, task scopes, the AI agent register and its verification (ISM-2134, ISM-2135, ISM-2157) | Fills in and reviews the register; issues task tokens from its workflow | |
 | Logging | Hash chained ledger, central collector, SIEM forwarding | Runs the SIEM, retention (ISM-1988: at least 12 months, searchable), monitoring | Storage durability |
-| Keys | P-384 signing locally or in AWS KMS | Key custody, rotation, distributing public keys | KMS or HSM service |
+| Keys | P-384 signing locally, in AWS KMS, or in an on premises HSM over PKCS#11 (`--signer pkcs11`, key never leaves the HSM, PIN only from the environment) | Key custody, rotation, distributing public keys | KMS or HSM service |
 | Console | Hardened server and container kit | Network placement, TLS, identity provider, patching the host | Host security |
 | Classification | | Decides what data agents may handle | Hosting Certification Framework status; check the current list at hostingcertification.gov.au |
 
@@ -70,9 +70,8 @@ These are real gaps an assessor is likely to raise.
 
 1. **Limits cover only traffic through the gateway.** Model calls that bypass the gateway are not rate limited or budgeted, and compute limits for self hosted models (ISM-2091) belong to the hosting platform. Rate counters are per gateway process; run one gateway per agent pool or accept per instance limits.
 2. **Task scopes need tokens.** Task scoped authorisation (ISM-2157) applies when the agent runs with a task token; sessions without one fall back to the register entry and org policy.
-3. **No PKCS#11.** On premises HSMs need a PKCS#11 signer; today only AWS KMS and local keys work.
-4. **Detection is heuristic.** Prompt injection detection (ISM-1924, ISM-2158) misses some attacks; the published benchmarks show how many.
-5. **Defaults are not government defaults.** ed25519 signing is the default for compatibility and is not ASD approved; agencies must choose P-384.
-6. **No independent assessment** of ArchRig itself.
+3. **Detection is heuristic.** Prompt injection detection (ISM-1924, ISM-2158) misses some attacks; the published benchmarks show how many.
+4. **Defaults are not government defaults.** ed25519 signing is the default for compatibility and is not ASD approved; agencies must choose P-384.
+5. **No independent assessment** of ArchRig itself.
 
 PSPF and the DTA policy for the responsible use of AI in government are not mapped here yet.
