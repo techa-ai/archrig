@@ -2,7 +2,7 @@
 // Docs: https://promptfoo.dev/docs/providers/openai/
 
 import { spawn } from 'child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
@@ -55,8 +55,8 @@ export async function runPromptfoo(opts: PromptfooOptions): Promise<PromptfooRes
   }
 
   // Create temp directory for config
-  const tempDir = join(tmpdir(), `archrig-promptfoo-${Date.now()}`);
-  mkdirSync(tempDir, { recursive: true });
+  // mkdtemp creates a fresh private directory with a random name (mode 0700).
+  const tempDir = mkdtempSync(join(tmpdir(), 'archrig-promptfoo-'));
 
   try {
     // Write promptfoo config

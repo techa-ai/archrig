@@ -1,5 +1,5 @@
 import { ArchRigConfig, CheckResult } from '../types.js';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
 export function checkPolicy(config: ArchRigConfig, files: string[]): CheckResult {
   const errors: string[] = [];
@@ -20,7 +20,8 @@ export function checkPolicy(config: ArchRigConfig, files: string[]): CheckResult
   if (config.data?.secrets?.patterns) {
     for (const file of files) {
       try {
-        const content = execSync(`git show :${file}`, { encoding: 'utf-8' });
+        // execFileSync passes the name as one argument; a crafted file name cannot run commands.
+        const content = execFileSync('git', ['show', `:${file}`], { encoding: 'utf-8', maxBuffer: 50_000_000 });
         for (const pattern of config.data.secrets.patterns) {
           const regex = new RegExp(pattern, 'g');
           if (regex.test(content)) {
@@ -63,8 +64,9 @@ export function checkDiff(config: ArchRigConfig, diff: string): CheckResult {
 
 function matchPattern(path: string, pattern: string): boolean {
   // Simple glob matching
+  // Escape every regex character, then turn the glob wildcards back on.
   const regexPattern = pattern
-    .replace(/\./g, '\\.')
+    .replace(/[\\^$.+()|{}\[\]]/g, '\\$&')
     .replace(/\*/g, '.*')
     .replace(/\?/g, '.');
   const regex = new RegExp(`^${regexPattern}$`);

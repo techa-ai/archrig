@@ -630,7 +630,7 @@ async function handleStreamingRequest(
   });
 
   upstreamReq.on('error', (err) => {
-    console.error('Upstream streaming request failed:', err);
+    console.error('Upstream streaming request failed:', String(err?.message ?? err).replace(/[\r\n]+/g, ' ').slice(0, 300));
     if (!res.headersSent) {
       res.writeHead(502, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: { type: 'upstream_error', message: 'Failed to reach upstream API' } }));

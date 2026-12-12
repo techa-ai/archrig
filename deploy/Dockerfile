@@ -3,7 +3,8 @@
 # filesystem, all capabilities dropped and no new privileges (see docker-compose.yml).
 # Build from the repository root: docker build -f deploy/Dockerfile -t archrig-console .
 
-FROM node:22-bookworm-slim AS builder
+# Base images are pinned by digest (looked up 12 Dec 2026); Dependabot proposes updates.
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS builder
 WORKDIR /build
 COPY package*.json ./
 COPY packages/core/package*.json ./packages/core/
@@ -11,14 +12,14 @@ RUN npm ci --workspace=packages/core --include-workspace-root
 COPY packages/core ./packages/core
 RUN npm run build --workspace=packages/core
 
-FROM node:22-bookworm-slim AS deps
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS deps
 WORKDIR /build
 COPY package*.json ./
 COPY packages/core/package*.json ./packages/core/
 # Optional dependencies hold the local detection model runtime; leave them out of the console.
 RUN npm ci --workspace=packages/core --omit=dev --omit=optional --ignore-scripts
 
-FROM gcr.io/distroless/nodejs22-debian12:nonroot
+FROM gcr.io/distroless/nodejs22-debian12:nonroot@sha256:13593b7570658e8477de39e2f4a1dd25db2f836d68a0ba771251572d23bb4f8e
 WORKDIR /app
 COPY --from=builder --chown=nonroot:nonroot /build/packages/core/dist /app/dist
 COPY --from=builder --chown=nonroot:nonroot /build/packages/core/package.json /app/package.json

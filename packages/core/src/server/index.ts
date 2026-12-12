@@ -48,10 +48,14 @@ function sha256(s: string): Buffer {
 }
 
 function parseCookies(req: IncomingMessage): Record<string, string> {
-  const out: Record<string, string> = {};
+  // No prototype, so a cookie named __proto__ or constructor is just a key.
+  const out: Record<string, string> = Object.create(null);
   for (const part of (req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch { /* ignore a malformed cookie value */ }
   }
   return out;
 }
