@@ -10,8 +10,11 @@ import { promises as dnsp } from 'dns';
 import type { MergedConfig } from '../types.js';
 import { AuditLedger } from '../ledger/index.js';
 import { ledgerPath } from '../runtime/contracts.js';
-import { fetchKev, matchKev, checkOsv, maliciousVersions } from './feeds.js';
+import { fetchKev, matchKev, checkOsv, maliciousVersions, escalateExploited, type KevEntry } from './feeds.js';
 import { readDependencies, scanAgentConfigs } from './inventory.js';
+import { findSboms, readSbom, readMoreLockfiles } from './sbom.js';
+import { writeGitlabReports } from './gitlab.js';
+import { isAbsolute, resolve } from 'path';
 import { checkEmailAuth, checkLookalikes } from './domains.js';
 import { blocklistPath, loadBlocklist, mergeBlocklist } from './blocklist.js';
 import type { Blocklist, Fetcher, Resolver, ScreenerConfig, WatchFinding, WatchReport } from './types.js';
@@ -39,28 +42,36 @@ export function screenerConfig(config: MergedConfig): ScreenerConfig {
   return ((config.watch as any)?.screener || {}) as ScreenerConfig;
 }
 
-export async function runWatch(root: string, config: MergedConfig, deps: WatchDeps = {}): Promise<WatchReport> {
+export async function runWatch(root: string, config: MergedConfig, deps: WatchDeps = {}, opts: { gitlab?: boolean } = {}): Promise<WatchReport> {
   const fetcher = deps.fetcher || systemFetcher, dns = deps.dns || systemResolver;
   const sc = screenerConfig(config); const on = { packages: true, exploited: true, agent_configs: true, email: true, lookalikes: true, ...(sc.checks || {}) };
   const findings: WatchFinding[] = [];
   const report: WatchReport = { ranAt: (deps.now?.() || new Date()).toISOString(), learned: { kevEntries: 0, advisoriesChecked: 0, feedErrors: 0 }, scanned: { dependencies: 0, agentConfigs: 0, domains: 0, lookalikesTried: 0 }, findings };
   const feedError = (what: string, e: unknown) => { report.learned.feedErrors++; findings.push({ kind: 'feed_error', severity: 'medium', subject: what, detail: `Could not read: ${(e as Error).message}. This check did not run.`, refs: [], action: 'alerted' }); };
 
-  let toBlock: Blocklist['packages'] = [];
+  let toBlock: Blocklist['packages'] = []; let allDeps: import('./types.js').Dependency[] = [];
   if (on.packages) {
-    const deps = readDependencies(root);
-    report.scanned.dependencies = deps.length;
+    const all = [...readDependencies(root), ...readMoreLockfiles(root),
+      ...[...new Set([...findSboms(root), ...(sc.sboms || []).map((f) => isAbsolute(f) ? f : resolve(root, f))])].flatMap((f) => readSbom(f, root))];
+    const seen = new Set<string>(); const deps = all.filter((d) => { const k = `${d.ecosystem}|${d.name}|${d.version}|${d.image || ''}`; if (d.ecosystem === 'unsupported' || seen.has(k)) return false; seen.add(k); return true; });
+    report.scanned.dependencies = deps.length; report.scanned.notChecked = all.filter((d) => d.ecosystem === 'unsupported').length;
+    const images = [...new Set(deps.map((d) => d.image).filter(Boolean) as string[])]; if (images.length) report.scanned.images = images;
+    allDeps = deps;
     if (deps.length) {
       try {
         const r = await checkOsv(fetcher, deps);
         report.learned.advisoriesChecked = r.checked; findings.push(...r.findings);
-        toBlock = r.malicious.map(({ dep, vuln }) => ({ ecosystem: dep.ecosystem, name: dep.name, versions: maliciousVersions(vuln, dep.name), refs: [vuln.id] }));
+        toBlock = r.malicious.filter(({ dep }) => dep.ecosystem === 'npm' || dep.ecosystem === 'PyPI').map(({ dep, vuln }) => ({ ecosystem: dep.ecosystem as 'npm' | 'PyPI', name: dep.name, versions: maliciousVersions(vuln, dep.name), refs: [vuln.id] }));
       } catch (e) { feedError('OSV vulnerability and malware database', e); }
     }
   }
-  if (on.exploited && sc.software?.length) {
-    try { const kev = await fetchKev(fetcher); report.learned.kevEntries = kev.length; findings.push(...matchKev(kev, sc.software)); }
-    catch (e) { feedError('CISA known exploited vulnerabilities', e); }
+  const needKev = on.exploited && (sc.software?.length || findings.some((f) => f.kind === 'vulnerable_package'));
+  if (needKev) {
+    try {
+      const kev: KevEntry[] = await fetchKev(fetcher); report.learned.kevEntries = kev.length;
+      if (sc.software?.length) findings.push(...matchKev(kev, sc.software));
+      escalateExploited(findings, kev);
+    } catch (e) { feedError('CISA known exploited vulnerabilities', e); }
   }
   if (on.agent_configs) {
     const r = scanAgentConfigs(root, config); report.scanned.agentConfigs = r.scanned; findings.push(...r.findings);
@@ -78,6 +89,7 @@ export async function runWatch(root: string, config: MergedConfig, deps: WatchDe
   if (sc.block_malicious !== false && toBlock.length) writeFileSync(blocklistPath(root), JSON.stringify(mergeBlocklist(loadBlocklist(root), toBlock), null, 2));
   if (listed.length) writeFileSync(join(dir, 'lookalike-domains.txt'), [...new Set(listed)].join('\n') + '\n');
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
+  if (opts.gitlab) writeGitlabReports(root, report, allDeps);
   const ledger = new AuditLedger(ledgerPath(root, config.ledger?.path));
   for (const f of findings) ledger.append('watch_finding', { kind: f.kind, severity: f.severity, subject: f.subject, action: f.action, refs: f.refs });
   ledger.append('watch_run', { findings: findings.length, critical: findings.filter((f) => f.severity === 'critical').length, dependencies: report.scanned.dependencies, domains: report.scanned.domains });

@@ -8,7 +8,8 @@ const ICON: Record<string, string> = { critical: 'CRITICAL', high: 'HIGH    ', m
 function print(r: WatchReport): void {
   console.log(`ArchRig Watch  ${r.ranAt}`);
   console.log(`Learned: ${r.learned.kevEntries} exploited flaws (CISA), ${r.learned.advisoriesChecked} dependencies looked up (OSV)${r.learned.feedErrors ? `, ${r.learned.feedErrors} feed errors` : ''}`);
-  console.log(`Scanned: ${r.scanned.dependencies} dependencies, ${r.scanned.agentConfigs} AI tool settings files, ${r.scanned.domains} domains, ${r.scanned.lookalikesTried} lookalike domains`);
+  if (r.scanned.images?.length) console.log(`Images: ${r.scanned.images.join(', ')}`);
+  console.log(`Scanned: ${r.scanned.dependencies} dependencies${r.scanned.notChecked ? ` (${r.scanned.notChecked} more not checkable yet, such as Red Hat RPMs)` : ''}, ${r.scanned.agentConfigs} AI tool settings files, ${r.scanned.domains} domains, ${r.scanned.lookalikesTried} lookalike domains`);
   if (!r.findings.length) { console.log('\nNothing found.'); return; }
   console.log('');
   for (const f of r.findings) {
@@ -37,10 +38,12 @@ export async function run(args: string[]): Promise<void> {
   const domain = flag(args, 'domain');
   if (domain) sc.domains = [...new Set([...(sc.domains || []), domain])];
   const json = args.includes('--json');
+  const gitlab = args.includes('--gitlab-report');
+  for (let i = 0; i < args.length; i++) if (args[i] === '--sbom' && args[i + 1]) sc.sboms = [...(sc.sboms || []), args[++i]]; else if (args[i].startsWith('--sbom=')) sc.sboms = [...(sc.sboms || []), args[i].slice(7)];
   const every = flag(args, 'every');
 
   const once = async () => {
-    const r = await runWatch(root, config);
+    const r = await runWatch(root, config, {}, { gitlab });
     if (json) console.log(JSON.stringify(r, null, 2)); else print(r);
     return exitCode(r);
   };

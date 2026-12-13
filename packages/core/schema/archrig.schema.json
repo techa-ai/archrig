@@ -264,6 +264,12 @@
             },
             "block_malicious": {
               "type": "boolean"
+            },
+            "sboms": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         }

@@ -34,13 +34,24 @@ export interface ScreenerConfig {
   domains?: string[];
   /** Software you run, matched against the CISA known exploited list. */
   software?: SoftwareItem[];
+  /** Extra SBOM files to read, besides any *.cdx.json, *.spdx.json, bom.json or sbom.json in the repository. */
+  sboms?: string[];
   /** Turn off a check. All are on by default. */
   checks?: { packages?: boolean; exploited?: boolean; agent_configs?: boolean; email?: boolean; lookalikes?: boolean };
   /** Block installs of packages listed as malicious. Default true. */
   block_malicious?: boolean;
 }
 
-export interface Dependency { ecosystem: 'npm' | 'PyPI'; name: string; version: string; source: string }
+export interface Dependency {
+  /** OSV ecosystem (npm, PyPI, Maven, Go, Debian:12, Alpine:v3.20, ...), or 'unsupported' when Watch cannot check it yet. */
+  ecosystem: string; name: string; version: string; source: string;
+  /** Package URL from an SBOM; OSV reads it directly for language packages. */
+  purl?: string;
+  /** Container image the package was found in, from the SBOM. */
+  image?: string;
+  /** An operating system package of a container image. */
+  os?: boolean;
+}
 
 /** Packages Watch has learned are malicious. '*' means every version. */
 export interface Blocklist {
@@ -51,7 +62,7 @@ export interface Blocklist {
 export interface WatchReport {
   ranAt: string;
   learned: { kevEntries: number; advisoriesChecked: number; feedErrors: number };
-  scanned: { dependencies: number; agentConfigs: number; domains: number; lookalikesTried: number };
+  scanned: { dependencies: number; notChecked?: number; images?: string[]; agentConfigs: number; domains: number; lookalikesTried: number };
   findings: WatchFinding[];
 }
 

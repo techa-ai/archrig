@@ -19,7 +19,8 @@ No account or key is needed. Watch sends OSV the names and versions of your depe
 
 ## What it scans
 
-- **Dependencies:** every `package-lock.json` and pinned `requirements*.txt` in the repository.
+- **Dependencies:** every `package-lock.json`, pinned `requirements*.txt`, `gradle.lockfile` and `go.sum` in the repository.
+- **SBOMs, including container images:** any CycloneDX or SPDX JSON file (`*.cdx.json`, `*.spdx.json`, `bom.json`, `sbom.json`, or `--sbom <file>`). This covers Java libraries (Maven), Go, .NET, Ruby, Rust and PHP packages, and the operating system packages of Debian, Ubuntu, Alpine, Wolfi and Chainguard base images. Red Hat RPMs are counted but not checked yet. Severity comes from the advisory or its CVSS score, and any flaw on the CISA exploited list is raised to critical.
 - **AI tool settings:** `.mcp.json`, `.cursor/mcp.json`, `.vscode/settings.json`, `.vscode/mcp.json`, `.claude/settings.json`, `.gemini/settings.json` and others, for keys kept in plain text.
 - **Software you run:** the products you list, matched against the exploited list.
 - **Your email domains:** SPF and DMARC, so attackers cannot send email as you.
@@ -41,6 +42,27 @@ Every finding is written to the signed ledger as `watch_finding`, and every run 
 
 Watch only adds blocks. Nothing it learns can loosen a policy.
 
+## In GitLab CI
+
+Findings appear in merge requests, and on GitLab Ultimate in the Security Dashboard. The code never leaves your GitLab.
+
+```yaml
+archrig_watch:
+  stage: test
+  image: node:22
+  script:
+    - trivy image --quiet --format cyclonedx -o image.cdx.json "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - mvn -q org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom   # Java services: target/bom.json
+    - npx archrig watch --gitlab-report
+  artifacts:
+    when: always
+    reports:
+      dependency_scanning: gl-dependency-scanning-report.json
+      container_scanning: gl-container-scanning-report.json
+```
+
+The job fails on a critical finding (exit code 2). Add `allow_failure: { exit_codes: [1] }` to let high findings through while critical ones stop the pipeline.
+
 ## Configure
 
 ```yaml
@@ -50,6 +72,7 @@ watch:
     software:
       - { vendor: Microsoft, product: Exchange Server }
       - { vendor: Fortinet, product: FortiOS }
+    sboms: [build/image.cdx.json]
     checks: { lookalikes: true, email: true, packages: true, agent_configs: true, exploited: true }
     block_malicious: true
 ```
