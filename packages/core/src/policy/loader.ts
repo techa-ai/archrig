@@ -1,3 +1,4 @@
+import { loadBlocklist } from '../watch/blocklist.js';
 import { resolve as resolvePath } from 'path';
 import { existsSync, statSync } from 'fs';
 import { readFileSync } from 'fs';
@@ -57,6 +58,10 @@ export function loadConfig(configPath: string, root?: string): MergedConfig {
       }
     }
   }
+
+  // Packages Watch has learned are malware: only ever adds blocks.
+  const watchBl = loadBlocklist(repoRoot);
+  if (watchBl) merged._watchBlocklist = watchBl;
 
   return merged;
 }

@@ -143,6 +143,7 @@ export interface ArchRigConfig {
     };
   };
   watch?: {
+    screener?: import('./watch/types.js').ScreenerConfig;
     alerts?: {
       cost_threshold?: number;
       error_rate?: number;
@@ -188,6 +189,8 @@ export interface GateCheck {
 
 export interface MergedConfig extends ArchRigConfig {
   _mergeErrors?: string[];
+  /** Packages ArchRig Watch has learned are malicious (.archrig/watch/blocklist.json). */
+  _watchBlocklist?: import('./watch/types.js').Blocklist;
 }
 
 export interface CheckResult {

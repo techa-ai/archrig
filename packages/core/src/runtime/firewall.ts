@@ -5,6 +5,7 @@ import type { ToolCall, ToolVerdict } from './contracts.js';
 import { matchGlob } from './glob.js';
 import { scanSecrets } from './secrets.js';
 import { parseShell, matchCommandPrefix } from './shell.js';
+import { checkInstall } from '../watch/blocklist.js';
 import { canonicalizePath, escapesRoot } from './paths.js';
 import { checkAgent, scopeReasons, pathValues } from '../identity/register.js';
 
@@ -132,6 +133,7 @@ export function evaluateToolCall(config: MergedConfig, call: ToolCall): ToolVerd
   // Check shell commands
   if (SHELL_TOOLS.has(call.tool)) {
     checkShellCommand(config, call, ctx);
+    checkWatchInstall(config, call, ctx);
   }
 
   // Check path arguments in shell commands
@@ -269,6 +271,18 @@ function checkPathArgs(config: MergedConfig, call: ToolCall, ctx: EvalContext): 
       }
     }
   }
+}
+
+/** Installs of packages ArchRig Watch has learned are malware (AR-WCH-09). */
+function checkWatchInstall(config: MergedConfig, call: ToolCall, ctx: EvalContext): void {
+  const command = typeof call.args.command === 'string' ? call.args.command : typeof call.args.cmd === 'string' ? call.args.cmd : undefined;
+  if (!command) return;
+  const hit = checkInstall(command, config._watchBlocklist);
+  if (!hit) return;
+  ctx.controls.add('AR-WCH-09');
+  ctx.reasons.push(hit.reason);
+  if (hit.action === 'block') ctx.action = 'block';
+  else if (ctx.action !== 'block') { ctx.action = 'approve'; ctx.approvalAction = ctx.approvalAction || 'install'; }
 }
 
 /** Check shell commands against allowed list and dangerous patterns. */

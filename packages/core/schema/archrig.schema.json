@@ -214,6 +214,58 @@
               "type": "number"
             }
           }
+        },
+        "screener": {
+          "type": "object",
+          "properties": {
+            "domains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "software": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "vendor": {
+                    "type": "string"
+                  },
+                  "product": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "vendor",
+                  "product"
+                ]
+              }
+            },
+            "checks": {
+              "type": "object",
+              "properties": {
+                "packages": {
+                  "type": "boolean"
+                },
+                "exploited": {
+                  "type": "boolean"
+                },
+                "agent_configs": {
+                  "type": "boolean"
+                },
+                "email": {
+                  "type": "boolean"
+                },
+                "lookalikes": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "block_malicious": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },

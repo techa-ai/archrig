@@ -24,6 +24,7 @@ const COMMANDS: Record<string, { load: () => Promise<{ run: (args: string[]) => 
   redteam: { load: () => import('./commands/redteam.js'), help: 'redteam [--json] [--out f] Attack your own policy and report what got through' },
   bench: { load: () => import('./commands/bench.js'), help: 'bench [--detectors a,b] [--out f]  Detection benchmark on public datasets' },
   server: { load: () => import('./commands/server.js'), help: 'server --data <dir>       Hosted control plane: registry, ledger, dashboard, SSO' },
+  watch: { load: () => import('./commands/watch.js'), help: 'watch [--every 6h] [--domain d]  Screen for new threats: malware, exploited flaws, spoofing, lookalike domains' },
   siem: { load: () => import('./commands/siem.js'), help: 'siem export|forward       Export ledger to OCSF/CEF or forward to SIEM' },
 };
 
