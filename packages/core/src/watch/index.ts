@@ -51,8 +51,10 @@ export async function runWatch(root: string, config: MergedConfig, deps: WatchDe
 
   let toBlock: Blocklist['packages'] = []; let allDeps: import('./types.js').Dependency[] = [];
   if (on.packages) {
-    const all = [...readDependencies(root), ...readMoreLockfiles(root),
-      ...[...new Set([...findSboms(root), ...(sc.sboms || []).map((f) => isAbsolute(f) ? f : resolve(root, f))])].flatMap((f) => readSbom(f, root))];
+    const unreadable: string[] = [];
+    const all = [...readDependencies(root, unreadable), ...readMoreLockfiles(root),
+      ...[...new Set([...findSboms(root), ...(sc.sboms || []).map((f) => isAbsolute(f) ? f : resolve(root, f))])].flatMap((f) => readSbom(f, root, unreadable))];
+    for (const f of unreadable) findings.push({ kind: 'scan_error', severity: 'medium', subject: f, detail: 'Could not be parsed, so its packages were not checked.', refs: [], action: 'alerted', fix: 'Fix or regenerate the file, then run Watch again.' });
     const seen = new Set<string>(); const deps = all.filter((d) => { const k = `${d.ecosystem}|${d.name}|${d.version}|${d.image || ''}`; if (d.ecosystem === 'unsupported' || seen.has(k)) return false; seen.add(k); return true; });
     report.scanned.dependencies = deps.length; report.scanned.notChecked = all.filter((d) => d.ecosystem === 'unsupported').length;
     const images = [...new Set(deps.map((d) => d.image).filter(Boolean) as string[])]; if (images.length) report.scanned.images = images;
@@ -103,6 +105,6 @@ export function exitCode(r: WatchReport): number {
   if (r.findings.some((f) => f.severity === 'critical')) return 2;
   if (r.findings.some((f) => f.severity === 'high')) return 1;
   // An incomplete scan is not a clean scan: a feed that could not be read fails CI.
-  if (r.findings.some((f) => f.kind === 'feed_error')) return 1;
+  if (r.findings.some((f) => f.kind === 'feed_error' || f.kind === 'scan_error')) return 1;
   return 0;
 }

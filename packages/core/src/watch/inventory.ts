@@ -23,12 +23,12 @@ function walk(root: string, match: (name: string) => boolean, depth = 4, out: st
 }
 
 /** npm package-lock.json (v1, v2, v3) and pinned requirements*.txt. */
-export function readDependencies(root: string): Dependency[] {
+export function readDependencies(root: string, unreadable: string[] = []): Dependency[] {
   const out: Dependency[] = []; const seen = new Set<string>();
   const add = (d: Dependency) => { const k = `${d.ecosystem}:${d.name}@${d.version}`; if (!seen.has(k)) { seen.add(k); out.push(d); } };
   for (const f of walk(root, (n) => n === 'package-lock.json')) {
     const src = relative(root, f);
-    let j: any; try { j = JSON.parse(readFileSync(f, 'utf-8')); } catch { continue; }
+    let j: any; try { j = JSON.parse(readFileSync(f, 'utf-8')); } catch { unreadable.push(src); continue; }
     if (j.packages) {
       for (const [path, info] of Object.entries<any>(j.packages)) {
         if (!path || !info?.version || info.link) continue;

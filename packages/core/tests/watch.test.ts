@@ -100,6 +100,13 @@ describe('ArchRig Watch', () => {
     expect(exitCode(r)).toBe(1); // incomplete is not clean
   });
 
+  it('a lockfile that cannot be parsed is reported and fails the run', async () => {
+    mkdirSync(join(root, 'svc'));
+    writeFileSync(join(root, 'svc', 'package-lock.json'), '{ broken');
+    const r = await runWatch(root, loadConfig(join(root, 'archrig.yaml'), root), { fetcher: fakeFetcher(), dns });
+    expect(r.findings.map((f) => `${f.kind}:${f.subject}`)).toContain('scan_error:svc/package-lock.json');
+  });
+
   it('does not report a block when blocking is switched off', async () => {
     writeFileSync(join(root, 'archrig.yaml'), `org:\n  name: t\nwatch:\n  screener:\n    block_malicious: false\n`);
     const r = await runWatch(root, loadConfig(join(root, 'archrig.yaml'), root), { fetcher: fakeFetcher(), dns: fakeDns({}) });

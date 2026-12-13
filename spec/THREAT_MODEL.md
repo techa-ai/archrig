@@ -59,7 +59,7 @@ Traditional application security controls are necessary but not sufficient. Agen
 **ArchRig controls:**
 - **AR-DEF-05:** Tool firewall requires human approval for high-risk actions (deletes, payments, deploys, sends).
 - **AR-DEF-02, AR-DEF-03:** Agent credentials are short-lived and scoped to minimum permissions (least privilege).
-- **AR-WCH-02:** Every tool call is logged (tool name, parameters, result).
+- **AR-WCH-02:** Every tool call decision is logged (tool name, decision, controls, input hash).
 - **AR-WCH-05:** Alerts trigger on policy violations (unusual tool usage patterns).
 
 **Residual risk:** Low (with approval and least privilege). Read-only tools have lower risk; write tools are gated.

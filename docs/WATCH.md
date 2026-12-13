@@ -36,7 +36,8 @@ No account or key is needed. Watch sends OSV the names and versions of your depe
 | A key sits in plain text in an AI tool settings file | Reported; the value is never printed or logged |
 | SPF or DMARC is missing or not enforced | Reported with the record to publish |
 | A lookalike domain is registered | Written to `.archrig/watch/lookalike-domains.txt` for your email filter |
-| A feed cannot be read | Reported, so a check is never skipped silently |
+| A feed cannot be read | Reported, and the run fails, so CI never passes an incomplete scan |
+| A lockfile or SBOM cannot be parsed | Reported, and the run fails |
 
 Every finding is written to the signed ledger as `watch_finding`, and every run as `watch_run`, so they reach your SIEM through `archrig siem forward`. The exit code is 2 for a critical finding and 1 for a high one, so a scheduled CI job fails when it matters.
 

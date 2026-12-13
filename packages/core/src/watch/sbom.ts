@@ -52,9 +52,9 @@ export function purlToDependency(purl: string, source: string, image?: string): 
   return { ...base, ecosystem: known[type], name: fullName, purl: clean };
 }
 
-export function readSbom(file: string, root: string): Dependency[] {
+export function readSbom(file: string, root: string, unreadable: string[] = []): Dependency[] {
   const src = relative(root, file) || file;
-  let j: any; try { j = JSON.parse(readFileSync(file, 'utf-8')); } catch { return []; }
+  let j: any; try { j = JSON.parse(readFileSync(file, 'utf-8')); } catch { unreadable.push(src); return []; }
   const out: Dependency[] = [];
   if (j.bomFormat === 'CycloneDX' || Array.isArray(j.components)) {
     const image = j.metadata?.component?.type === 'container' ? `${j.metadata.component.name}${j.metadata.component.version ? ':' + j.metadata.component.version : ''}` : undefined;

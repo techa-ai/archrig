@@ -38,7 +38,7 @@ This catalogue lists all ArchRig controls. Each control has an ID, pillar, descr
 | AR-GAT-06 | Gate | Release gates require passing tests and approvals | Release logs with test results and approvals | Level 4 |
 | AR-GAT-07 | Gate | Failed checks prevent deployment | Deployment rejection logs from failed checks | Level 4 |
 | AR-WCH-01 | Watch | Every agent request is logged (timestamp, agent, model, prompt, response, cost) | Request trace logs with all required fields | Level 2 |
-| AR-WCH-02 | Watch | Every tool call is logged (tool name, parameters, result, duration) | Tool call trace logs with all required fields | Level 3 |
+| AR-WCH-02 | Watch | Every tool call decision is logged (tool name, decision, controls, a hash of the input; raw inputs are not stored by default) | Tool call trace logs with all required fields | Level 3 |
 | AR-WCH-03 | Watch | Traces are retained per compliance requirements (minimum 90 days) | Trace retention policy and storage proof | Level 3 |
 | AR-WCH-04 | Watch | Alerts trigger on false claim rate spikes (threshold defined per agent) | Alert history showing false claim triggers | Level 4 |
 | AR-WCH-05 | Watch | Alerts trigger on policy violations | Alert history showing policy violation triggers | Level 4 |

@@ -16,7 +16,7 @@ The framework works with any AI vendor. It is vendor neutral.
 
 ## Core principle: verified output
 
-No vendor can make models never hallucinate. ArchRig guarantees that unverified output is caught, blocked or sent to a human. The system measures the false claim rate. Agents abstain when they cannot verify.
+No vendor can make models never hallucinate. ArchRig checks the claims it can check against evidence (a test ran and passed, a file or function exists, a change is in the diff, a quote appears in a cited source) and blocks or escalates claims that fail. Claims outside those types are not verified, and ArchRig says so rather than passing them. The system measures the false claim rate on checked claims.
 
 ## Architecture
 
@@ -124,7 +124,7 @@ Git holds change management. A single `archrig.yaml` file compiles to MCP server
 
 **Required controls:**
 - AR-WCH-01: Every agent request is logged (timestamp, agent, model, prompt, response, cost)
-- AR-WCH-02: Every tool call is logged (tool name, parameters, result, duration)
+- AR-WCH-02: Every tool call decision is logged (tool name, decision, controls, a hash of the input; raw inputs are not stored by default)
 - AR-WCH-03: Traces are retained per compliance requirements (minimum 90 days)
 - AR-WCH-04: Alerts trigger on false claim rate spikes (threshold defined per agent)
 - AR-WCH-05: Alerts trigger on policy violations

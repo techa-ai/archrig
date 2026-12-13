@@ -10,7 +10,8 @@ export type WatchKind =
   | 'secret_in_agent_config' // a plain text key in an AI tool or MCP settings file
   | 'email_spoofing'      // SPF or DMARC missing or not enforced, so anyone can send as you
   | 'lookalike_domain'    // a registered domain one typo from yours, a phishing staple
-  | 'feed_error';         // a feed could not be read; reported, never silently skipped
+  | 'feed_error'          // a feed could not be read; the run fails
+  | 'scan_error';         // a lockfile or SBOM could not be parsed; its packages were not checked
 
 export interface WatchFinding {
   kind: WatchKind;

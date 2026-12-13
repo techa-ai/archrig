@@ -18,7 +18,7 @@ function print(r: WatchReport): void {
     if (f.fix) console.log(`         Fix: ${f.fix}`);
   }
   const blocked = r.findings.filter((f) => f.action === 'blocked').length, listed = r.findings.filter((f) => f.action === 'listed').length;
-  if (blocked) console.log(`\n${blocked} malicious package${blocked > 1 ? 's' : ''} added to .archrig/watch/blocklist.json; installs are now blocked for every agent and assistant.`);
+  if (blocked) console.log(`\n${blocked} malicious package${blocked > 1 ? 's' : ''} added to .archrig/watch/blocklist.json; installs are now blocked wherever ArchRig checks commands (Claude Code hook, MCP proxy, gateway).`);
   if (listed) console.log(`${listed} lookalike domain${listed > 1 ? 's' : ''} written to .archrig/watch/lookalike-domains.txt for your email filter.`);
 }
 

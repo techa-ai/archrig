@@ -1,6 +1,6 @@
 # ArchRig
 
-Open framework for governing AI agents. Write one policy file. Every agent follows it, every action is checked, and every decision is recorded in a signed audit trail.
+Open framework for governing AI agents. Write one policy file and every AI gets the same rules. Where ArchRig sits in an agent's path, it checks each action before it runs and records every decision in a signed audit trail. See the table below for what is enforced on each AI.
 
 ArchRig Core is open source under the Apache License 2.0. It runs on your own machines, works offline and sends no telemetry.
 
@@ -13,6 +13,22 @@ ArchRig Core is open source under the Apache License 2.0. It runs on your own ma
 - **Proof.** A hash chained, signed audit ledger with external checkpoints, claim checks ("tests pass" is checked against evidence), red teaming built from your own policy, and benchmarks on public datasets.
 - **One console for many teams.** `archrig server` gives a signed policy registry (org and team layers can only tighten rules), a central ledger, a dashboard and OpenID Connect sign in.
 - **Built for regulated and government use.** `archrig managed claude` locks the hook machine wide with Claude Code managed settings. `archrig siem forward` sends every decision to Splunk, Sentinel, syslog over TLS or OpenTelemetry in OCSF. Checkpoints can be signed with ECDSA P-384 in AWS KMS and timestamped by an RFC 3161 authority. Releases carry SLSA build provenance and a CycloneDX SBOM. The console ships with rate limits, lockout, an admin audit trail and a hardened container kit in `deploy/`.
+
+
+## What is enforced, by AI
+
+Instructions ask an agent to follow the rules. Enforcement stops it when it does not. ArchRig enforces where it sits in the path of an action.
+
+| Agent | Rules written for it | Actions blocked before they run | MCP tools filtered | Model calls filtered |
+| --- | --- | --- | --- | --- |
+| Claude Code | Yes (CLAUDE.md, managed settings) | Yes, by the PreToolUse hook: tools, paths, commands, kill switch, approvals, Watch blocklist | Yes, when its MCP servers go through `archrig mcp-proxy` | Yes, when it calls the API through the gateway |
+| Codex | Yes (AGENTS.md) | Not yet | Yes, when its MCP servers go through the proxy | Yes, when it calls the API through the gateway |
+| Gemini CLI | Yes (GEMINI.md) | Not yet | Yes, through the proxy | No (Gemini API not proxied yet) |
+| GitHub Copilot | Yes (copilot instructions) | Not yet | Yes, through the proxy | No |
+| Cursor | Yes (.cursor/rules) | Not yet | Yes, through the proxy | No |
+| Your own agents | Yes | Yes, when they call `evaluateToolCall` or the gateway | Yes, through the proxy | Yes, OpenAI and Anthropic APIs through the gateway |
+
+For production, run agents where their only route to tools and models is through ArchRig, and keep the operating system sandbox on. ArchRig decisions are a control layer, not a replacement for isolation.
 
 ## Quick start
 ArchRig is not on npm yet. Build it once, then install it into your project:
