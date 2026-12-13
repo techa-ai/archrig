@@ -142,6 +142,8 @@ export interface ArchRigConfig {
       percent?: number;
     };
   };
+  /** enforce (default) blocks; report records what would be blocked and lets it run, for a safe rollout. */
+  enforcement?: 'enforce' | 'report';
   watch?: {
     screener?: import('./watch/types.js').ScreenerConfig;
     alerts?: {

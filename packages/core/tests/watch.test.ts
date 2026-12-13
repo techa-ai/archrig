@@ -143,3 +143,21 @@ describe('Watch building blocks', () => {
     expect(matchKev(KEV.vulnerabilities, [{ vendor: 'Fortinet', product: 'FortiGate' }])).toEqual([]);
   });
 });
+
+describe('report-only rollout', () => {
+  it('records what the hook would block and lets it run', async () => {
+    const { decideClaudeHook } = await import('../src/hooks/claude.js');
+    const root = mkdtempSync(join(tmpdir(), 'archrig-report-'));
+    try {
+      writeFileSync(join(root, 'archrig.yaml'), 'org:\n  name: t\nenforcement: report\npaths:\n  forbidden: [".env"]\n');
+      const config = loadConfig(join(root, 'archrig.yaml'), root);
+      const out = decideClaudeHook({ session_id: 's', tool_name: 'Read', tool_input: { file_path: join(root, '.env') }, cwd: root, hook_event_name: 'PreToolUse' } as any, config, root);
+      expect(out.hookSpecificOutput.permissionDecision).toBe('allow');
+      const ledger = readFileSync(join(root, '.archrig', 'ledger.jsonl'), 'utf-8');
+      expect(ledger).toContain('"reportOnly":true'); expect(ledger).toContain('"wouldBe":"deny"');
+      writeFileSync(join(root, 'archrig.yaml'), 'org:\n  name: t\npaths:\n  forbidden: [".env"]\n');
+      const enforced = decideClaudeHook({ session_id: 's', tool_name: 'Read', tool_input: { file_path: join(root, '.env') }, cwd: root, hook_event_name: 'PreToolUse' } as any, loadConfig(join(root, 'archrig.yaml'), root), root);
+      expect(enforced.hookSpecificOutput.permissionDecision).toBe('deny');
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});

@@ -709,6 +709,13 @@
           }
         }
       }
+    },
+    "enforcement": {
+      "type": "string",
+      "enum": [
+        "enforce",
+        "report"
+      ]
     }
   },
   "definitions": {

@@ -124,6 +124,10 @@ export function decideClaudeHook(
     decision = 'allow';
   }
 
+  // Report-only rollout: record what would have happened, let the call run (kill switch still applies).
+  const wouldBe = decision;
+  if (config.enforcement === 'report' && decision !== 'allow') { decision = 'allow'; reason = undefined; }
+
   // 4. Ledger the decision (metadata only, no raw input)
   const ledgerPath = config.ledger?.path
     ? `${root}/${config.ledger.path}`
@@ -133,6 +137,7 @@ export function decideClaudeHook(
     agent,
     tool: input.tool_name,
     decision,
+    ...(wouldBe !== decision ? { reportOnly: true, wouldBe } : {}),
     controls: verdict.controls,
     inputHash: hashContent(JSON.stringify(input.tool_input))
   });
