@@ -97,6 +97,15 @@ describe('ArchRig Watch', () => {
     expect(r.learned.feedErrors).toBe(2);
     expect(r.findings.filter((f) => f.kind === 'feed_error').map((f) => f.subject)).toEqual(expect.arrayContaining(['OSV vulnerability and malware database', 'CISA known exploited vulnerabilities']));
     expect(existsSync(join(root, '.archrig', 'watch', 'blocklist.json'))).toBe(false);
+    expect(exitCode(r)).toBe(1); // incomplete is not clean
+  });
+
+  it('does not report a block when blocking is switched off', async () => {
+    writeFileSync(join(root, 'archrig.yaml'), `org:\n  name: t\nwatch:\n  screener:\n    block_malicious: false\n`);
+    const r = await runWatch(root, loadConfig(join(root, 'archrig.yaml'), root), { fetcher: fakeFetcher(), dns: fakeDns({}) });
+    const nx = r.findings.find((f) => f.kind === 'malicious_package')!;
+    expect(nx.action).toBe('alerted');
+    expect(existsSync(join(root, '.archrig', 'watch', 'blocklist.json'))).toBe(false);
   });
 
   it('checks can be switched off', async () => {

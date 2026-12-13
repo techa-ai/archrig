@@ -131,7 +131,7 @@ Git holds change management. A single `archrig.yaml` file compiles to MCP server
 - AR-WCH-06: Alerts trigger on cost threshold breaches
 - AR-WCH-07: Kill switch stops individual agents, teams, or all agents
 - AR-WCH-08: Audit reports are generated for compliance (SOC 2, ISO, GDPR)
-- AR-WCH-09: Drift detection compares agent behavior over time
+- AR-WCH-10: Drift detection compares agent behavior over time
 
 **Evidence:** Trace logs, alert history, kill switch activation logs, compliance reports, drift analysis.
 

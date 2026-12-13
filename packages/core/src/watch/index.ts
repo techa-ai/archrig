@@ -82,6 +82,8 @@ export async function runWatch(root: string, config: MergedConfig, deps: WatchDe
     if (on.email) findings.push(...await checkEmailAuth(d, dns));
     if (on.lookalikes) { const r = await checkLookalikes(d, dns, sc.domains); report.scanned.lookalikesTried += r.tried; findings.push(...r.findings); listed.push(...r.listed); }
   }
+  // Never claim a block that did not happen.
+  if (sc.block_malicious === false) for (const f of findings) if (f.action === 'blocked') f.action = 'alerted';
   findings.sort((a, b) => RANK[a.severity] - RANK[b.severity] || a.kind.localeCompare(b.kind));
 
   // act
@@ -100,5 +102,7 @@ export async function runWatch(root: string, config: MergedConfig, deps: WatchDe
 export function exitCode(r: WatchReport): number {
   if (r.findings.some((f) => f.severity === 'critical')) return 2;
   if (r.findings.some((f) => f.severity === 'high')) return 1;
+  // An incomplete scan is not a clean scan: a feed that could not be read fails CI.
+  if (r.findings.some((f) => f.kind === 'feed_error')) return 1;
   return 0;
 }

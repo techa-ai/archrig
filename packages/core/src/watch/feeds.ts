@@ -115,7 +115,7 @@ const fromScore = (n: number) => n >= 9 ? 4 : n >= 7 ? 3 : n >= 4 ? 2 : n > 0 ? 
 async function worstSeverity(ids: string[], detail: (id: string) => Promise<OsvVuln>): Promise<'critical' | 'high' | 'medium' | 'low'> {
   const rank = { CRITICAL: 4, HIGH: 3, MODERATE: 2, MEDIUM: 2, LOW: 1 } as Record<string, number>;
   let best = 0;
-  for (const id of ids.slice(0, 8)) {
+  for (const id of ids.slice(0, 40)) {
     const v = await detail(id);
     const s = v.database_specific?.severity?.toUpperCase(); if (s && rank[s] > best) best = rank[s];
     for (const sv of v.severity || []) { const n = sv.type === 'CVSS_V3' ? cvss3(sv.score) : undefined; if (n !== undefined && fromScore(n) > best) best = fromScore(n); }

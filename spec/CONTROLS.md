@@ -46,7 +46,7 @@ This catalogue lists all ArchRig controls. Each control has an ID, pillar, descr
 | AR-WCH-07 | Watch | Kill switch stops individual agents, teams, or all agents | Kill switch activation logs with scope | Level 4 |
 | AR-WCH-08 | Watch | Audit reports are generated for compliance (SOC 2, ISO, GDPR) | Sample audit reports with compliance mapping | Level 5 |
 | AR-WCH-09 | Watch | New threats are learned from public feeds on a schedule and acted on: malware installs blocked, exploited software, email spoofing gaps and lookalike domains reported | watch_run and watch_finding ledger events; .archrig/watch/blocklist.json | Level 3 |
-| AR-WCH-09 | Watch | Drift detection compares agent behavior over time | Drift analysis reports with baseline comparison | Level 5 |
+| AR-WCH-10 | Watch | Drift detection compares agent behavior over time | Drift analysis reports with baseline comparison | Level 5 |
 | AR-DEF-01 | Defend | Each agent has a unique identity | Agent identity registry | Level 3 |
 | AR-DEF-02 | Defend | Agent credentials are short-lived (maximum 1 hour) | Credential issuance logs with expiry timestamps | Level 5 |
 | AR-DEF-03 | Defend | Agent credentials are scoped to minimum required permissions | Permission grants showing least privilege principle | Level 5 |
@@ -66,19 +66,19 @@ This catalogue lists all ArchRig controls. Each control has an ID, pillar, descr
 - Govern: 7 controls
 - Change: 7 controls
 - Gate: 7 controls
-- Watch: 9 controls
+- Watch: 10 controls
 - Defend: 11 controls
 
-**Total: 51 controls**
+**Total: 52 controls**
 
 ## Control count by maturity level
 
 - Level 2: 4 controls
-- Level 3: 13 controls
+- Level 3: 14 controls
 - Level 4: 20 controls
 - Level 5: 14 controls
 
-**Total: 51 controls**
+**Total: 52 controls**
 
 ## Usage notes
 
