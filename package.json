@@ -11,7 +11,7 @@
     "test": "npm run test --workspace=packages/core"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "license": "Apache-2.0"
 }
